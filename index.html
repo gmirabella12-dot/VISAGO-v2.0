@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1b1a1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="visago-api" content="/api/claude">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Visago – AI image consultant</title>
+<meta name="claude:search" content="Visago: app multilingue di consulenza d'immagine con intelligenza artificiale: si scattano o caricano tre foto del viso e un consulente personale sceglie taglio di capelli, colore, barba o trucco, stile nel vestire e palette. Report a sezioni, scheda per il barbiere e chat con il consulente, in italiano, inglese, francese, spagnolo, portoghese e cinese. Include Make me a star (ispirazione dalle celebrità), Shopping con link di ricerca per taglia e Insta Me con pose, filtri, hashtag e musica per i post. Ricorda la scheda cliente di una barberia.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un consulente d'immagine personale, franco e preciso, che decide e motiva.
+   IDEA: la scheda cliente di una barberia, con il palo rosso-bianco-blu come filo.
+   PICTURE: l'app stessa: tre cornici foto con fotocamera, poi il verdetto e il report.
+   COLOUR and TYPE: osso #f3eee6 / inchiostro, rosso barbiere #c4302b, blu acciaio; Big Shoulders Display + Figtree (CJK di sistema).
+   LAYOUT: colonna unica da telefono, max 760px, verdetto in testa, poi sezioni numerate. */
+:root{color-scheme:light dark;--bg:light-dark(#f3eee6,#16151a);--card:light-dark(#fffdf9,#201f26);--ink:light-dark(#1b1a1f,#efeae2);--mute:light-dark(#6b6660,#a29c94);--line:light-dark(#e2dad0,#34323b);--red:#c4302b;--blue:light-dark(#2b4b78,#7fa6dc)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+h1,h2,h3{font-family:"Big Shoulders Display","PingFang SC","Noto Sans SC",Impact,sans-serif;line-height:1.1;text-wrap:balance;margin:0}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+button{font:600 16px Figtree,system-ui,sans-serif;min-height:44px;padding:10px 18px;border-radius:999px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink)}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,label:focus-within{outline:3px solid var(--blue);outline-offset:2px}
+input,select,textarea{font:16px Figtree,system-ui,sans-serif;width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--ink);color:var(--bg)}
+.top .wrap{display:flex;align-items:center;gap:12px;padding-block:12px;flex-wrap:wrap}
+.pole{width:14px;height:40px;border-radius:7px;flex:none;background:repeating-linear-gradient(135deg,#c4302b 0 6px,#f3eee6 6px 12px,#2b4b78 12px 18px,#f3eee6 18px 24px);background-size:100% 34px;animation:spin 1.6s linear infinite}
+@keyframes spin{to{background-position:0 34px}}
+.top h1{font-size:32px}.top p{margin:0;font-size:13px;opacity:.75}.top .sp{flex:1}
+.top select{width:auto;min-height:40px;padding:6px 10px;background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 40%,transparent)}
+.top select option{color:#1b1a1f}
+.top button{min-height:40px;padding:6px 14px;font-size:14px;background:transparent;color:var(--bg);border-color:var(--bg)}
+</style>
+<header class="top"><div class="wrap"><div class="pole" aria-hidden="true"></div><div><h1>Visago</h1><p data-t="sub"></p></div><div class="sp"></div>
+<select id="lang" aria-label="Language"><option value="it">Italiano</option><option value="en">English</option><option value="fr">Français</option><option value="es">Español</option><option value="pt">Português</option><option value="zh">中文</option></select>
+<button id="resetBtn" hidden data-t="new"></button></div></header>
+
+<style>
+.step{padding:24px 0}.step h2{font-size:34px;margin-bottom:6px}.lead{color:var(--mute);margin:0 0 18px}
+.seg{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.seg label{flex:1 1 140px;display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:12px;padding:12px;background:var(--card);cursor:pointer;font-weight:600}
+.seg input{width:auto;accent-color:var(--red)}
+.shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.shot{display:flex;flex-direction:column;gap:6px}
+.frame{position:relative;aspect-ratio:3/4;border:2px dashed var(--line);border-radius:14px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;overflow:hidden;text-align:center;padding:8px;font-size:14px;font-weight:600}
+.frame svg{width:46%;color:var(--mute)}.frame small{font-weight:400;color:var(--mute);font-size:13px}
+.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.shot.ok .frame{border-style:solid;border-color:var(--red)}
+.pick{display:flex;gap:6px}.pick label{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;border-radius:999px;border:1.5px solid var(--ink);font-weight:600;font-size:14px;cursor:pointer;padding:4px 6px;text-align:center}
+.pick label.cam{background:var(--ink);color:var(--bg)}.pick svg{width:18px;height:18px;flex:none}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.extra{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.extra .full{grid-column:1/-1}.extra label>span{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+.go{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:20px}
+#runBtn{background:var(--red);border-color:var(--red);color:#fff;font-size:17px;padding-inline:26px}
+@media(max-width:600px){.extra{grid-template-columns:minmax(0,1fr)}.step h2{font-size:30px}.pick{flex-direction:column}}
+</style>
+<main class="wrap">
+<section class="step" id="setup">
+  <h2 data-t="h1s"></h2>
+  <p class="lead" data-t="lead"></p>
+  <div class="seg" role="radiogroup">
+    <label><input type="radio" name="sex" value="m" checked> <span data-t="masc"></span></label>
+    <label><input type="radio" name="sex" value="f"> <span data-t="fem"></span></label>
+  </div>
+  <div class="shots" id="shots"></div>
+  <p class="note" data-t="camNote"></p>
+  <div class="extra">
+    <label><span data-t="age"></span><input id="age" type="number" min="14" max="99" inputmode="numeric" data-p="agep"></label>
+    <label><span data-t="time"></span><select id="time"><option data-t="t1"></option><option data-t="t2" selected></option><option data-t="t3"></option></select></label>
+    <label><span data-t="job"></span><input id="job" data-p="jobp"></label>
+    <label><span data-t="budget"></span><select id="budget"><option data-t="b1"></option><option data-t="b2" selected></option><option data-t="b3"></option></select></label>
+    <label class="full"><span data-t="goal"></span><textarea id="goal" rows="2" data-p="goalp"></textarea></label>
+    <label class="full"><span data-t="body"></span><input id="bodyPic" type="file" accept="image/*"></label>
+    <label class="full" id="autoRWrap" hidden style="display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px"><input type="checkbox" id="autoR" checked style="width:auto;margin-top:4px;accent-color:var(--red)"><span><b data-t="autoR"></b><br><small style="color:var(--mute)" data-t="rConsent"></small></span></label>
+  </div>
+  <style>
+.getc{display:flex;gap:14px;align-items:flex-start;background:var(--ink);color:var(--bg);border-radius:16px;padding:16px;margin-top:18px}
+.getc svg{width:40px;height:40px;flex:none}.getc b{display:block;font-size:17px;margin-bottom:2px}.getc p{margin:0 0 10px;font-size:14px;opacity:.85}
+.getc .links a{border-color:var(--bg);color:var(--bg)}.getc .links a.pri{background:var(--red);border-color:var(--red);color:#fff}
+.sync{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}.sync i{width:8px;height:8px;border-radius:50%;background:#3a9d5d;display:inline-block}
+</style>
+  <div class="getc" id="getClaude" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#c4302b"/><path d="M13 27l7-14 7 14M15.5 22h9" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b data-t="getT"></b><p data-t="getB"></p><div class="links" style="margin:0"><a class="pri" href="https://claude.ai/download" target="_blank" rel="noopener noreferrer" data-t="getDl"></a><a href="https://claude.ai/artifact/HeveBc9NEmieEFogHSQVk7" target="_blank" rel="noopener noreferrer" data-t="getOpen"></a></div></div></div>
+  <div class="getc" id="apiOff" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#c4302b"/><path d="M20 11v11M20 28v1" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg><div><b data-t="offT"></b><p data-t="offB" style="margin:0"></p></div></div>
+  <div class="go"><button id="runBtn" disabled data-t="run"></button><span id="runHint" class="note" style="margin:0"></span></div>
+  <p class="note" data-t="priv"></p>
+</section>
+
+<style>
+.prog{padding:26px 0}.prog ol{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:10px}
+.prog li{display:flex;gap:12px;align-items:center;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px}
+.dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none}
+.prog li.run .dot{border-color:var(--red);border-top-color:transparent;animation:rot .9s linear infinite}
+.prog li.done .dot{background:var(--red);border-color:var(--red)}
+@keyframes rot{to{transform:rotate(360deg)}}
+.err{background:light-dark(#fbe9e7,#3a1d1c);border:1.5px solid var(--red);border-radius:12px;padding:14px;margin-top:14px}
+</style>
+<section class="prog" id="progress" hidden><h2 style="font-size:30px" data-t="work"></h2><ol id="steps"></ol><div id="errBox"></div></section>
+
+<style>
+.report{padding:10px 0 20px}
+.verdict{background:var(--red);color:#fff;border-radius:20px;padding:22px;margin-top:16px}
+.verdict h3{font-size:16px;font-family:Figtree,system-ui,sans-serif;font-weight:700;opacity:.85;margin-bottom:6px}
+.verdict .hl{font:900 clamp(26px,6vw,38px)/1.1 "Big Shoulders Display","PingFang SC",sans-serif;margin:0 0 14px}
+.look{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.look div{background:rgba(0,0,0,.18);border-radius:12px;padding:10px 12px}.look b{display:block;font-size:13px;opacity:.8;font-weight:600}
+.verdict ol{margin:6px 0 0;padding-left:20px}.verdict p{margin:0 0 10px}
+.phase{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:20px;margin-top:16px}
+.phase>h3{font-size:28px;margin-bottom:10px;display:flex;gap:10px;align-items:baseline}.phase>h3 b{color:var(--red);font-size:20px}
+.phase p{margin:0 0 10px}.phase h4{margin:16px 0 6px;font-size:17px}
+.kv{margin:0}.kv div{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.kv dt{font-weight:700}.kv dd{margin:0}.why{display:block;color:var(--mute);font-size:14px;margin-top:2px}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);color:var(--mute);margin-left:6px;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}.chips span{background:var(--bg);border-radius:999px;padding:4px 12px;font-size:14px}
+.rank{display:grid;gap:12px}.cut{border:1.5px solid var(--line);border-radius:14px;padding:14px}
+.cut header{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+.score{font:900 34px "Big Shoulders Display",sans-serif;color:var(--red);min-width:2.2ch}
+.cut h5{margin:0;font-size:18px}.cut .meta{font-size:14px;color:var(--mute)}.cut ul{margin:6px 0 10px;padding-left:18px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}.acts button{font-size:14px;min-height:40px;padding:6px 14px}
+.mini{display:grid;gap:8px}.mini div{display:flex;gap:12px;align-items:flex-start;border-top:1px solid var(--line);padding-top:8px}.mini .score{font-size:26px}
+.pal{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 14px}.sw{display:flex;flex-direction:column;align-items:center;width:76px;font-size:13px;text-align:center}
+.sw i{width:52px;height:52px;border-radius:50%;border:1px solid var(--line);margin-bottom:4px}
+@media(max-width:600px){.kv div{grid-template-columns:minmax(0,1fr);gap:2px}.phase{padding:16px}.look{grid-template-columns:minmax(0,1fr)}}
+</style>
+<style>
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;gap:6px;padding:10px 0;overflow-x:auto;border-bottom:1px solid var(--line);margin-top:8px}
+.tabs button{flex:none;background:transparent;color:var(--ink);border-color:var(--line)}.tabs button.on{background:var(--red);border-color:var(--red);color:#fff}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.pills button{min-height:38px;padding:6px 14px;font-size:14px;background:transparent;color:var(--ink);border-color:var(--line)}.pills button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.row input{flex:1 1 200px;width:auto}.row button{flex:1 0 auto}
+.item{border-top:1px solid var(--line);padding:12px 0}.item:first-child{border-top:0}
+.links{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center;font-size:14px;color:var(--mute)}
+.links a{display:inline-flex;align-items:center;min-height:38px;padding:4px 12px;border-radius:999px;border:1.5px solid var(--ink);color:var(--ink);text-decoration:none;font-weight:600}
+.links a:hover{background:var(--ink);color:var(--bg)}
+.star{border:1.5px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}.star header{display:flex;gap:12px;align-items:center}
+.star h5{margin:0;font-size:19px}.star ul{margin:4px 0 8px;padding-left:18px}
+.status{font-size:14px;color:var(--mute);margin-top:10px}
+</style>
+<p class="sync" id="syncNote" hidden><i></i><span data-t="synced"></span></p>
+<nav class="tabs" id="tabs" hidden><button data-v="report" data-t="tabR"></button><button data-v="star" data-t="tabS"></button><button data-v="shop" data-t="tabB"></button><button data-v="guide" data-t="tabG"></button><button data-v="insta" data-t="tabI"></button></nav>
+<style>
+.hero{display:grid;gap:14px}.htop{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:16px;align-items:center}
+.heroimg{background:rgba(255,255,255,.14);border-radius:18px;padding:8px}.heroimg svg{width:100%;display:block}
+.hero .hl{margin:0}.look{margin:0!important}.hero .look{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.look>div{display:flex;gap:10px;align-items:center;font-size:14px}.look span b{display:block}
+.ic{width:34px;height:34px;flex:none;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;font-size:17px}
+.dotc{width:34px;height:34px;flex:none;border-radius:50%;border:2px solid rgba(255,255,255,.7)}
+.plan{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}.plan>div{flex:0 0 min(70%,220px);scroll-snap-align:start;display:flex;gap:10px;align-items:flex-start;background:rgba(0,0,0,.18);border-radius:14px;padding:10px 12px;font-size:14px}
+.plan span{width:26px;height:26px;flex:none;border-radius:50%;background:#fff;color:var(--red);display:grid;place-items:center;font-weight:800}.plan p{margin:0}.plan b{display:block}
+.plan.lite>div{background:var(--bg);color:var(--ink)}.plan.lite span{background:var(--red);color:#fff}
+.why2{margin-top:8px;font-size:14px}.why2 summary{cursor:pointer;font-weight:700;color:inherit;opacity:.8;list-style:none;display:inline-flex;align-items:center;gap:4px;min-height:32px}.why2 summary::before{content:"+";display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1.5px solid currentColor;font-size:13px}
+.why2[open] summary::before{content:"−"}.why2 p{margin:4px 0 0}
+.rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 10px;margin:0 -2px}
+.rail>.card{flex:0 0 min(74%,230px);scroll-snap-align:start;border:1.5px solid var(--line);border-radius:16px;padding:12px;background:var(--card)}
+.rail.sm>.card{flex-basis:min(46%,170px)}
+.card h5{margin:6px 0 2px;font-size:16px;line-height:1.25}.card .meta{font-size:13px;color:var(--mute)}.card .short{margin:6px 0 0;font-size:14px}
+.cimg{position:relative;background:var(--bg);border-radius:12px;padding:6px}.cimg svg{width:100%;display:block;max-height:170px}
+.rk{position:absolute;top:8px;left:8px;background:var(--red);color:#fff;border-radius:999px;padding:1px 9px;font-weight:800;font-size:13px}
+.no .cimg{opacity:.55}.x{position:absolute;inset:0;display:grid;place-items:center;font-size:64px;color:var(--red);font-weight:900}
+.ch{display:flex;gap:10px;align-items:center;margin-top:8px}.ch h5{margin:0}.ring{flex:none}
+.card .acts{margin-top:8px}.card .acts button{font-size:13px;min-height:38px;padding:4px 10px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0}
+.tile{background:var(--bg);border-radius:14px;padding:10px 12px}.tile small{display:block;color:var(--mute);font-weight:600;font-size:13px}.tile b{font-size:15px}.tile b.big{font:900 34px "Big Shoulders Display",sans-serif}
+.faces{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}.faces>div{flex:0 0 72px;text-align:center;font-size:12px;color:var(--mute)}.faces .on{color:var(--red);font-weight:800}
+.fs{width:52px;height:60px;display:block;margin:0 auto 2px}.faces .on .fs{transform:scale(1.12)}
+.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.tri h4{margin:8px 0 4px;font-size:15px}
+.chips.g span{background:light-dark(#e3f3e8,#1f3a29)}.chips.b span{background:light-dark(#e3ebf7,#1f2d45)}.chips.r span{background:light-dark(#fbe6e4,#3d1f1d)}
+.hair{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px}.hair>div{flex:0 0 120px;text-align:center;font-size:14px}
+.hair i{display:block;width:96px;height:120px;margin:0 auto 6px;border-radius:48px 48px 20px 20px;box-shadow:inset 0 -14px 20px #0002}
+.gl{width:100%;height:60px;margin:10px 0}.of{width:100%;height:150px;display:block}.fit{text-align:center}
+.vd{font-size:17px;font-weight:700}.tight{margin:4px 0 0;padding-left:18px;font-size:14px}.qual{font-size:14px}
+@media(max-width:600px){.tri{grid-template-columns:minmax(0,1fr)}.htop{grid-template-columns:minmax(0,110px) minmax(0,1fr)}}
+</style>
+<style>
+.tries{margin-top:16px}.tries h3{font-size:24px;margin-bottom:8px}
+.tries .rail>.card{flex-basis:min(44%,170px);padding:6px;cursor:pointer}.tries img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;display:block}
+.tries h5{font-size:14px;margin:6px 4px 2px}
+.ghostlink{display:inline-flex;align-items:center;min-height:38px;padding:4px 12px;border-radius:999px;border:1.5px solid var(--ink);color:var(--ink);text-decoration:none;font-weight:600;font-size:13px}
+.rbtn{background:linear-gradient(90deg,#c4302b,#8e2a6a)!important;border:0!important;color:#fff!important;font-size:13px!important;min-height:38px!important;padding:4px 12px!important}
+.verdict .rbtn{background:#fff!important;color:var(--red)!important}
+.ba{position:relative;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:#000;max-height:66vh;margin:0 auto}
+.ba img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.ba .aft{clip-path:inset(0 0 0 var(--x,50%))}
+.ba .bar{position:absolute;top:0;bottom:0;left:var(--x,50%);width:3px;background:#fff;box-shadow:0 0 8px #0008;pointer-events:none}
+.ba .lb{position:absolute;bottom:10px;padding:2px 10px;border-radius:999px;background:#000a;color:#fff;font-size:13px;font-weight:700}.ba .l1{left:10px}.ba .l2{right:10px}
+.ba input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.rvbody h3{font-size:22px;margin:0 0 10px}.rvload{display:grid;place-items:center;gap:12px;min-height:240px;text-align:center}
+.spin{width:46px;height:46px;border-radius:50%;border:5px solid var(--line);border-top-color:var(--red);animation:rot .9s linear infinite}
+</style>
+<style>
+.tap{font-size:13px;color:var(--mute);margin:14px 0 0;text-align:center}
+.pic{all:unset;box-sizing:border-box;display:block;cursor:pointer;flex:0 0 min(60%,210px);scroll-snap-align:start;border-radius:16px;overflow:hidden;background:var(--card);border:1.5px solid var(--line);position:relative;transition:transform .15s}
+.pic:active{transform:scale(.97)}.pic:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.pic.sm{flex-basis:min(40%,150px)}
+.pimg{aspect-ratio:3/4;background:var(--bg);display:grid;place-items:center;position:relative;overflow:hidden}
+.pimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.pimg svg{width:88%;height:auto}
+.pic.sm .pimg{aspect-ratio:1}.pic .cap{display:flex;gap:8px;align-items:center;padding:8px 10px;min-height:56px}.pic .cap b{font-size:14px;line-height:1.2}
+.pic .rk{position:absolute;top:8px;left:8px;z-index:2;background:var(--red);color:#fff;border-radius:999px;padding:1px 9px;font-weight:800;font-size:13px}
+.pic .x{position:absolute;top:0;left:0;right:0;aspect-ratio:1;display:grid;place-items:center;font-size:72px;color:var(--red);font-weight:900;z-index:2}.pic.no .pimg{opacity:.45}
+.swdot{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px #0004;z-index:2}
+.big-ic{font-size:54px;color:var(--red)}
+.shim{position:absolute;inset:0;display:grid;place-items:center;font-size:30px;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);background-size:250% 100%;animation:sh 1.4s linear infinite}
+@keyframes sh{from{background-position:120% 0}to{background-position:-120% 0}}
+.hero{grid-template-columns:minmax(0,150px) minmax(0,1fr);align-items:center}.hero .heroimg{border:0;background:rgba(255,255,255,.14);flex:none;width:100%}.hero .heroimg .pimg{background:transparent}
+.icons{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.facerow{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.facerow .faces{flex:1 1 260px;margin:0}.age{text-align:center}.age small{display:block;color:var(--mute);font-size:12px;font-weight:600}.age b{font:900 40px "Big Shoulders Display",sans-serif}
+.dimg{aspect-ratio:3/4;max-height:56vh;margin:0 auto;background:var(--bg);border-radius:14px;display:grid;place-items:center;position:relative;overflow:hidden}.dimg svg{width:80%;height:auto}.dimg.sm{aspect-ratio:2;max-height:180px}
+.dhead{display:flex;gap:12px;align-items:center;margin:12px 0 6px}.dhead h3{margin:0!important}
+.rvbody{max-height:92vh;overflow-y:auto}.rvbody p{margin:6px 0}.rvbody .meta{color:var(--mute);font-size:14px}
+.lk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}.lk div{background:var(--bg);border-radius:12px;padding:8px 10px}.lk small{display:block;color:var(--mute);font-size:12px}.lk b{font-size:14px}
+.swbig{height:90px;border-radius:14px;margin:6px 0}
+.gem{border-color:#4f7cf0!important;color:#4f7cf0!important}
+@media(max-width:600px){.hero{grid-template-columns:minmax(0,120px) minmax(0,1fr)}}
+</style>
+<section class="tries" id="tries" hidden><h3 data-t="rTries"></h3><div class="rail" id="triesRail"></div></section>
+<section class="report" id="report" hidden></section>
+<style>
+.shr{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:18px;align-items:start}
+.shr canvas{width:100%;height:auto;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.18);background:#222}
+.soc{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.soc a,.soc button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:999px;font:600 15px Figtree,system-ui,sans-serif;text-decoration:none;border:0;color:#fff;cursor:pointer}
+.soc svg{width:18px;height:18px}
+.wa{background:#1f9d55}.fb{background:#1877f2}.ig{background:linear-gradient(45deg,#f9a825,#e1306c 50%,#833ab4)}
+.sv{background:var(--ink)!important;color:var(--bg)!important}
+@media(max-width:600px){.shr{grid-template-columns:minmax(0,1fr)}.shr canvas{max-width:340px;margin:0 auto;display:block}}
+</style>
+<section id="share" hidden><article class="phase"><h3 data-t="shT"></h3><p data-t="shL"></p>
+ <div class="shr"><canvas id="card" width="1080" height="1350" aria-label="Style card"></canvas>
+ <div><div class="pick" style="max-width:340px"><label class="cam" id="shCam"></label><label id="shGal"></label></div>
+  <label style="display:flex;gap:8px;align-items:center;margin:12px 0;font-weight:600"><input type="checkbox" id="shInc" checked style="width:auto;accent-color:var(--red)"><span data-t="shInc"></span></label>
+  <span style="font-size:14px;font-weight:600" data-t="shFilter"></span><div class="pills" id="shFilters"></div>
+  <div class="soc"><button class="sv" id="shSave"></button><a class="wa" id="shWa" target="_blank" rel="noopener noreferrer">WhatsApp</a><a class="fb" id="shFb" target="_blank" rel="noopener noreferrer">Facebook</a><a class="ig" href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">Instagram</a></div>
+  <p class="note" data-t="shIg"></p></div></div></article></section>
+
+<section id="star" hidden style="padding:16px 0 10px">
+  <h2 style="font-size:34px" data-t="tabS"></h2><p class="lead" data-t="starL"></p>
+  <article class="phase"><h3 data-t="starAuto"></h3><p class="note" style="margin-top:0" data-t="starNote"></p><div id="autoStars"></div><div class="go" style="margin-top:12px"><button id="autoBtn" data-t="starFind"></button></div><div class="status" id="autoStatus"></div></article>
+  <article class="phase"><div class="pills" id="starCats"></div><div class="pills" id="starNames"></div><form id="starForm" class="row"><input id="starIn" data-p="starPh" autocomplete="off"><button data-t="starGo"></button></form><div class="status" id="pickStatus"></div><div id="picks"></div></article>
+</section>
+<section id="shop" hidden style="padding:16px 0 10px">
+  <h2 style="font-size:34px" data-t="tabB"></h2><p class="lead" data-t="shopL"></p>
+  <article class="phase"><h3 data-t="sizeT"></h3><div class="extra" style="margin-top:0">
+    <label><span data-t="top"></span><select id="szTop"><option></option><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>XXXL</option></select></label>
+    <label><span data-t="bottom"></span><input id="szBottom" placeholder="48 / W32 / 40"></label>
+    <label><span data-t="shoe"></span><input id="szShoe" inputmode="decimal" placeholder="42"></label>
+    <label><span data-t="market"></span><select id="mkt"></select></label></div></article>
+  <div class="pills" id="shopCats"></div>
+  <article class="phase" id="shopList"></article>
+</section>
+
+<style>
+.show{background:var(--ink);color:var(--bg);border-radius:18px;padding:20px;margin-top:16px}
+.show small{opacity:.7;font-weight:600}.show h3{font-size:clamp(28px,7vw,40px);margin:4px 0 8px}.show p{margin:0;font-size:18px;line-height:1.5}
+.terms{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.terms span{border:1px solid color-mix(in srgb,var(--bg) 40%,transparent);border-radius:999px;padding:3px 10px;font-size:14px}
+.dia{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;align-items:center}
+.dia svg{width:100%;height:auto}.dia svg text{font:600 17px Figtree,system-ui,sans-serif;fill:var(--ink)}.dia svg text.l{font-weight:700;font-size:18px}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}.steps li{counter-increment:s;position:relative;padding:10px 0 10px 46px;border-top:1px solid var(--line)}
+.steps li::before{content:counter(s);position:absolute;left:0;top:10px;width:32px;height:32px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-weight:700}
+.loc{display:flex;gap:8px;flex-wrap:wrap}.loc input{flex:1 1 200px;width:auto}.loc button{flex:none}
+@media(max-width:600px){.dia{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="guide" hidden style="padding:16px 0 10px">
+  <h2 style="font-size:34px" data-t="tabG"></h2><p class="lead" data-t="gL"></p>
+  <article class="phase"><span style="font-size:14px;font-weight:600" data-t="gPick"></span><div class="pills" id="gCuts"></div>
+   <div class="go" style="margin-top:8px"><button id="gBtn" style="background:var(--red);border-color:var(--red);color:#fff" data-t="gGo"></button></div><div class="status" id="gStatus"></div></article>
+  <div id="gOut"></div>
+  <article class="phase"><h3 style="font-size:26px" data-t="fT"></h3><p data-t="fL"></p>
+   <div class="loc"><input id="city" data-p="fCityP" autocomplete="address-level2"><button class="ghost" id="locBtn" data-t="fLoc"></button></div>
+   <div class="status" id="locStatus"></div><div id="fLinks"></div><p class="note" data-t="fNote"></p></article>
+</section>
+<section id="insta" hidden style="padding:16px 0 10px">
+  <h2 style="font-size:34px" data-t="tabI"></h2><p class="lead" data-t="instaL"></p>
+  <article class="phase"><h3 style="font-size:22px" data-t="ctx"></h3><div class="pills" id="instaCtx"></div>
+   <div class="extra"><label class="full"><span data-t="vibe"></span><input id="vibe" data-p="vibeP" autocomplete="off"></label>
+   <div class="full"><span style="display:block;font-size:14px;font-weight:600;margin-bottom:6px" data-t="postPic"></span><div class="pick" style="max-width:360px"><label class="cam" id="ipCam"></label><label id="ipGal"></label></div><img id="ipPrev" alt="" hidden style="margin-top:10px;max-width:160px;border-radius:12px;display:block"></div></div>
+   <div class="go"><button id="instaBtn" style="background:var(--red);border-color:var(--red);color:#fff" data-t="instaGo"></button></div><div class="status" id="instaStatus"></div></article>
+  <div id="instaOut"></div>
+</section>
+
+
+<style>
+.chat{background:var(--ink);color:var(--bg);border-radius:18px;padding:18px;margin:16px 0 40px}
+.chat h3{font-size:26px;margin-bottom:6px}.chat p.s{margin:0 0 12px;opacity:.75;font-size:14px}
+.log{display:grid;gap:10px;max-height:440px;overflow-y:auto;margin-bottom:12px}
+.msg{padding:10px 14px;border-radius:14px;white-space:pre-wrap;max-width:92%}
+.msg.u{background:var(--red);color:#fff;justify-self:end}.msg.a{background:color-mix(in srgb,var(--bg) 14%,transparent)}
+.sugg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.sugg button{font-size:14px;min-height:38px;padding:6px 12px;background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 40%,transparent)}
+.chat form{display:flex;gap:8px}.chat input{background:var(--bg);color:var(--ink);border:0}
+.chat form button{background:var(--red);border-color:var(--red);color:#fff;flex:none}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);width:max-content;max-width:min(92vw,520px);text-align:center;z-index:60;border-radius:16px!important;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+<section class="chat" id="chat" hidden>
+  <h3 data-t="chatT"></h3><p class="s" data-t="chatS"></p>
+  <div class="log" id="log" aria-live="polite"></div><div class="sugg" id="sugg"></div>
+  <form id="chatForm"><input id="chatIn" autocomplete="off" data-p="chatP"><button data-t="send"></button></form>
+</section>
+</main>
+<style>
+.cambox{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.82);display:grid;place-items:center;padding:16px}
+.cambox>div{background:var(--card);border-radius:18px;padding:14px;width:min(560px,100%)}
+.cambox video{width:100%;border-radius:12px;transform:scaleX(-1);background:#000;display:block;max-height:70vh;object-fit:cover}
+.cambox .go{margin-top:12px;justify-content:center}
+</style>
+<div class="cambox" id="camBox" hidden><div><video id="camV" autoplay playsinline muted></video><div class="go"><button id="camShot" style="background:var(--red);border-color:var(--red);color:#fff"></button><button class="ghost" id="camX"></button></div></div></div>
+<div class="cambox" id="rv" hidden><div class="rvbody" id="rvBody"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const L={
+it:{lang:"italiano",sub:"Il tuo consulente d'immagine personale",new:"Nuova analisi",h1s:"La tua consulenza su misura",lead:"Scatta o carica tre foto nitide, con luce frontale e senza occhiali. Il consulente studia viso, capelli e colori e sceglie per te il look più adatto, spiegandoti il perché.",masc:"Immagine maschile",fem:"Immagine femminile",shoot:"Scatta",pick:"Galleria",front:"Frontale",fronth:"viso dritto, sguardo in camera",left:"Profilo sinistro",lefth:"girati di 90°",right:"Profilo destro",righth:"girati dall'altro lato",camNote:"Su smartphone «Scatta» apre la fotocamera frontale (per i profili fatti aiutare o usa uno specchio); da computer apre la webcam (dentro Claude si sceglie un file).",age:"Età",agep:"es. 32",time:"Tempo per prepararti al mattino",t1:"Meno di 5 minuti",t2:"5–10 minuti",t3:"Più di 10 minuti",job:"Lavoro e contesto",jobp:"es. ufficio, creativo, all'aperto",budget:"Budget",b1:"Contenuto",b2:"Medio",b3:"Alto",goal:"Cosa vuoi ottenere",goalp:"es. sembrare più curato, cambiare look, uno stile più elegante",body:"Foto a figura intera (facoltativa, per lo stile nel vestire)",run:"Avvia la consulenza",count:"Foto: {n} su 3",ready:"Pronto.",conn:"Collegamento al consulente…",unav:"L'analisi AI non è disponibile in questa vista: apri l'app dal suo link su claude.ai.",priv:"Le foto vengono inviate a Claude solo per questa analisi e non vengono salvate; sul dispositivo resta solo il report. I consigli sono indicativi.",work:"Il consulente sta studiando il tuo viso",s1:"Qualità delle foto e analisi del viso",s2:"Taglio ideale e classifica dei tagli",s3m:"Barba, colore dei capelli e routine",s3f:"Sopracciglia, trucco, colore e routine",s4:"Stile, colori e guardaroba",s5:"Il tuo look su misura",stop:"Consulenza interrotta.",retry:"Riprova",back:"Torna alle foto",rate:"Troppe richieste ravvicinate: attendi un minuto e riprova.",nogrant:"Per l'analisi serve consentire all'app di usare Claude.",rtitle:"Il tuo report d'immagine",qual:"Qualità delle foto",verdict:"Il consiglio del tuo consulente",plan:"Piano d'azione",sec1:"Analisi del viso",sec2:"Il taglio ideale",sec3:"I 5 tagli migliori per te",sec4:"Tagli da evitare",sec5m:"Barba",sec5f:"Sopracciglia e trucco",sec6:"Colore dei capelli e routine",sec7:"Stile e guardaroba",sec8:"Consigli d'immagine",ageAp:"Età apparente",strengths:"Punti di forza",enhance:"Da valorizzare",downplay:"Da dissimulare",why:"Perché ti favorisce",conveys:"Cosa trasmette",improves:"Cosa migliora",upkeep:"Manutenzione",cBarb:"Copia scheda tecnica",cSim:"Copia prompt simulazione",more:"Approfondisci",simNote:"Per vederti con un taglio, incolla il prompt insieme alla tua foto frontale in un generatore di immagini (ad esempio ChatGPT o Gemini).",copyAll:"Copia tutto il report",styles:"Stili consigliati",mistakes:"Errori da correggere",hcolor:"Colore dei capelli",avoid:"Da evitare",routine:"Routine quotidiana",products:"Prodotti",arche:"Gli stili che ti rappresentano",palette:"La tua palette",undertone:"Sottotono",avColors:"Colori da evitare",fit:"Vestibilità",neck:"Colli e scollature",glasses:"Occhiali",acc:"Accessori",keyp:"Capi chiave",outfit:"Outfit",chatT:"Parla con il consulente",chatS:"Conosce già il tuo report: chiedi alternative, dettagli o come spiegarlo al barbiere.",chatP:"Scrivi una domanda…",send:"Invia",q1:"Come lo chiedo al barbiere?",q2:"Spiegami la seconda opzione",q3:"Quali prodotti mi servono?",q4:"Cosa comprare per primo?",copied:"Copiato",nocopy:"Copia non consentita qui",chatErr:"Non riesco a rispondere ora, riprova."},
+en:{lang:"English",sub:"Your personal image consultant",new:"New analysis",h1s:"Your tailored consultation",lead:"Take or upload three sharp photos, lit from the front, no glasses. Your consultant studies your face, hair and colouring, picks the look that suits you best and tells you why.",masc:"Men's image",fem:"Women's image",shoot:"Take photo",pick:"Gallery",front:"Front",fronth:"face straight, eyes on camera",left:"Left profile",lefth:"turn 90°",right:"Right profile",righth:"turn the other way",camNote:"On a phone, “Take photo” opens the front camera (for profiles ask someone to help or use a mirror); on a computer it opens the webcam (inside Claude you pick a file).",age:"Age",agep:"e.g. 32",time:"Time to get ready in the morning",t1:"Under 5 minutes",t2:"5–10 minutes",t3:"Over 10 minutes",job:"Work and setting",jobp:"e.g. office, creative, outdoors",budget:"Budget",b1:"Modest",b2:"Medium",b3:"High",goal:"What you want to achieve",goalp:"e.g. look more polished, a new look, a smarter style",body:"Full-length photo (optional, for clothing advice)",run:"Start consultation",count:"Photos: {n} of 3",ready:"Ready.",conn:"Connecting to your consultant…",unav:"AI analysis isn't available in this view: open the app from its claude.ai link.",priv:"Photos are sent to Claude only for this analysis and are not stored; only the text report stays on your device. Advice is indicative.",work:"Your consultant is studying your face",s1:"Photo quality and face analysis",s2:"Ideal haircut and ranking",s3m:"Beard, hair colour and routine",s3f:"Brows, make-up, colour and routine",s4:"Style, colours and wardrobe",s5:"Your tailored look",stop:"Consultation interrupted.",retry:"Try again",back:"Back to photos",rate:"Too many requests: wait a minute and try again.",nogrant:"The analysis needs permission for the app to use Claude.",rtitle:"Your image report",qual:"Photo quality",verdict:"Your consultant's recommendation",plan:"Action plan",sec1:"Face analysis",sec2:"Your ideal haircut",sec3:"Your top 5 haircuts",sec4:"Cuts to avoid",sec5m:"Beard",sec5f:"Brows and make-up",sec6:"Hair colour and routine",sec7:"Style and wardrobe",sec8:"Image tips",ageAp:"Apparent age",strengths:"Strengths",enhance:"To enhance",downplay:"To downplay",why:"Why it suits you",conveys:"What it conveys",improves:"What it improves",upkeep:"Upkeep",cBarb:"Copy technical card",cSim:"Copy simulation prompt",more:"Tell me more",simNote:"To see yourself with a cut, paste the prompt with your front photo into an image generator (for example ChatGPT or Gemini).",copyAll:"Copy full report",styles:"Recommended styles",mistakes:"Mistakes to fix",hcolor:"Hair colour",avoid:"Avoid",routine:"Daily routine",products:"Products",arche:"Styles that fit you",palette:"Your palette",undertone:"Undertone",avColors:"Colours to avoid",fit:"Fit",neck:"Collars and necklines",glasses:"Glasses",acc:"Accessories",keyp:"Key pieces",outfit:"Outfit",chatT:"Talk to your consultant",chatS:"It already knows your report: ask for alternatives, details or how to explain it to your barber.",chatP:"Type a question…",send:"Send",q1:"How do I ask my barber?",q2:"Explain the second option",q3:"Which products do I need?",q4:"What should I buy first?",copied:"Copied",nocopy:"Copying isn't allowed here",chatErr:"I can't answer right now, please try again."},
+fr:{lang:"français",sub:"Votre conseiller en image personnel",new:"Nouvelle analyse",h1s:"Votre conseil sur mesure",lead:"Prenez ou importez trois photos nettes, éclairées de face, sans lunettes. Votre conseiller étudie votre visage, vos cheveux et vos couleurs, choisit le look qui vous va le mieux et vous explique pourquoi.",masc:"Image masculine",fem:"Image féminine",shoot:"Photo",pick:"Galerie",front:"De face",fronth:"visage droit, regard vers l'objectif",left:"Profil gauche",lefth:"tournez-vous de 90°",right:"Profil droit",righth:"tournez-vous de l'autre côté",camNote:"Sur téléphone, « Photo » ouvre la caméra frontale (pour les profils, faites-vous aider ou utilisez un miroir) ; sur ordinateur, elle ouvre la webcam (dans Claude, on choisit un fichier).",age:"Âge",agep:"ex. 32",time:"Temps de préparation le matin",t1:"Moins de 5 minutes",t2:"5–10 minutes",t3:"Plus de 10 minutes",job:"Travail et contexte",jobp:"ex. bureau, créatif, en extérieur",budget:"Budget",b1:"Serré",b2:"Moyen",b3:"Élevé",goal:"Ce que vous voulez obtenir",goalp:"ex. paraître plus soigné, changer de look, un style plus élégant",body:"Photo en pied (facultative, pour le style vestimentaire)",run:"Lancer le conseil",count:"Photos : {n} sur 3",ready:"Prêt.",conn:"Connexion au conseiller…",unav:"L'analyse IA n'est pas disponible dans cette vue : ouvrez l'app depuis son lien claude.ai.",priv:"Les photos sont envoyées à Claude uniquement pour cette analyse et ne sont pas conservées ; seul le rapport reste sur l'appareil. Conseils indicatifs.",work:"Votre conseiller étudie votre visage",s1:"Qualité des photos et analyse du visage",s2:"Coupe idéale et classement",s3m:"Barbe, couleur et routine",s3f:"Sourcils, maquillage, couleur et routine",s4:"Style, couleurs et garde-robe",s5:"Votre look sur mesure",stop:"Conseil interrompu.",retry:"Réessayer",back:"Retour aux photos",rate:"Trop de demandes : attendez une minute et réessayez.",nogrant:"L'analyse nécessite d'autoriser l'app à utiliser Claude.",rtitle:"Votre rapport d'image",qual:"Qualité des photos",verdict:"La recommandation de votre conseiller",plan:"Plan d'action",sec1:"Analyse du visage",sec2:"La coupe idéale",sec3:"Vos 5 meilleures coupes",sec4:"Coupes à éviter",sec5m:"Barbe",sec5f:"Sourcils et maquillage",sec6:"Couleur des cheveux et routine",sec7:"Style et garde-robe",sec8:"Conseils d'image",ageAp:"Âge apparent",strengths:"Points forts",enhance:"À mettre en valeur",downplay:"À atténuer",why:"Pourquoi elle vous va",conveys:"Ce qu'elle transmet",improves:"Ce qu'elle améliore",upkeep:"Entretien",cBarb:"Copier la fiche technique",cSim:"Copier le prompt de simulation",more:"En savoir plus",simNote:"Pour vous voir avec une coupe, collez le prompt avec votre photo de face dans un générateur d'images (par exemple ChatGPT ou Gemini).",copyAll:"Copier tout le rapport",styles:"Styles conseillés",mistakes:"Erreurs à corriger",hcolor:"Couleur des cheveux",avoid:"À éviter",routine:"Routine quotidienne",products:"Produits",arche:"Les styles qui vous ressemblent",palette:"Votre palette",undertone:"Sous-ton",avColors:"Couleurs à éviter",fit:"Coupe des vêtements",neck:"Cols et encolures",glasses:"Lunettes",acc:"Accessoires",keyp:"Pièces clés",outfit:"Tenue",chatT:"Parlez à votre conseiller",chatS:"Il connaît déjà votre rapport : demandez des alternatives, des détails ou comment l'expliquer au barbier.",chatP:"Écrivez une question…",send:"Envoyer",q1:"Comment le demander au barbier ?",q2:"Expliquez la deuxième option",q3:"De quels produits ai-je besoin ?",q4:"Que dois-je acheter en premier ?",copied:"Copié",nocopy:"Copie non autorisée ici",chatErr:"Je ne peux pas répondre pour l'instant, réessayez."},
+es:{lang:"español",sub:"Tu asesor de imagen personal",new:"Nuevo análisis",h1s:"Tu asesoría a medida",lead:"Haz o sube tres fotos nítidas, con luz frontal y sin gafas. Tu asesor estudia tu rostro, tu pelo y tus colores, elige el look que mejor te queda y te explica por qué.",masc:"Imagen masculina",fem:"Imagen femenina",shoot:"Hacer foto",pick:"Galería",front:"Frontal",fronth:"cara recta, mirada a cámara",left:"Perfil izquierdo",lefth:"gírate 90°",right:"Perfil derecho",righth:"gírate al otro lado",camNote:"En el móvil, «Hacer foto» abre la cámara frontal (para los perfiles pide ayuda o usa un espejo); en el ordenador abre la webcam (dentro de Claude eliges un archivo).",age:"Edad",agep:"p. ej. 32",time:"Tiempo para arreglarte por la mañana",t1:"Menos de 5 minutos",t2:"5–10 minutos",t3:"Más de 10 minutos",job:"Trabajo y contexto",jobp:"p. ej. oficina, creativo, al aire libre",budget:"Presupuesto",b1:"Ajustado",b2:"Medio",b3:"Alto",goal:"Qué quieres conseguir",goalp:"p. ej. verme más cuidado, cambiar de look, un estilo más elegante",body:"Foto de cuerpo entero (opcional, para el estilo al vestir)",run:"Empezar la asesoría",count:"Fotos: {n} de 3",ready:"Listo.",conn:"Conectando con tu asesor…",unav:"El análisis con IA no está disponible en esta vista: abre la app desde su enlace de claude.ai.",priv:"Las fotos se envían a Claude solo para este análisis y no se guardan; en el dispositivo queda solo el informe. Los consejos son orientativos.",work:"Tu asesor está estudiando tu rostro",s1:"Calidad de las fotos y análisis facial",s2:"Corte ideal y ranking",s3m:"Barba, color y rutina",s3f:"Cejas, maquillaje, color y rutina",s4:"Estilo, colores y armario",s5:"Tu look a medida",stop:"Asesoría interrumpida.",retry:"Reintentar",back:"Volver a las fotos",rate:"Demasiadas solicitudes: espera un minuto y vuelve a intentarlo.",nogrant:"El análisis necesita que permitas a la app usar Claude.",rtitle:"Tu informe de imagen",qual:"Calidad de las fotos",verdict:"La recomendación de tu asesor",plan:"Plan de acción",sec1:"Análisis facial",sec2:"Tu corte ideal",sec3:"Tus 5 mejores cortes",sec4:"Cortes que evitaría",sec5m:"Barba",sec5f:"Cejas y maquillaje",sec6:"Color del pelo y rutina",sec7:"Estilo y armario",sec8:"Consejos de imagen",ageAp:"Edad aparente",strengths:"Puntos fuertes",enhance:"A potenciar",downplay:"A disimular",why:"Por qué te favorece",conveys:"Qué transmite",improves:"Qué mejora",upkeep:"Mantenimiento",cBarb:"Copiar ficha técnica",cSim:"Copiar prompt de simulación",more:"Profundizar",simNote:"Para verte con un corte, pega el prompt junto con tu foto frontal en un generador de imágenes (por ejemplo ChatGPT o Gemini).",copyAll:"Copiar todo el informe",styles:"Estilos recomendados",mistakes:"Errores a corregir",hcolor:"Color del pelo",avoid:"Evitar",routine:"Rutina diaria",products:"Productos",arche:"Los estilos que te representan",palette:"Tu paleta",undertone:"Subtono",avColors:"Colores a evitar",fit:"Corte de la ropa",neck:"Cuellos y escotes",glasses:"Gafas",acc:"Accesorios",keyp:"Prendas clave",outfit:"Look",chatT:"Habla con tu asesor",chatS:"Ya conoce tu informe: pide alternativas, detalles o cómo explicárselo a tu barbero.",chatP:"Escribe una pregunta…",send:"Enviar",q1:"¿Cómo se lo pido al barbero?",q2:"Explícame la segunda opción",q3:"¿Qué productos necesito?",q4:"¿Qué compro primero?",copied:"Copiado",nocopy:"No se permite copiar aquí",chatErr:"No puedo responder ahora, inténtalo de nuevo."},
+pt:{lang:"português",sub:"O seu consultor de imagem pessoal",new:"Nova análise",h1s:"A sua consultoria à medida",lead:"Tire ou carregue três fotos nítidas, com luz frontal e sem óculos. O consultor estuda o seu rosto, cabelo e cores, escolhe o visual que mais lhe favorece e explica porquê.",masc:"Imagem masculina",fem:"Imagem feminina",shoot:"Tirar foto",pick:"Galeria",front:"Frontal",fronth:"rosto direito, olhar para a câmara",left:"Perfil esquerdo",lefth:"vire-se 90°",right:"Perfil direito",righth:"vire-se para o outro lado",camNote:"No telemóvel, «Tirar foto» abre a câmara frontal (para os perfis peça ajuda ou use um espelho); no computador abre a webcam (dentro do Claude escolhe um ficheiro).",age:"Idade",agep:"ex. 32",time:"Tempo para se arranjar de manhã",t1:"Menos de 5 minutos",t2:"5–10 minutos",t3:"Mais de 10 minutos",job:"Trabalho e contexto",jobp:"ex. escritório, criativo, ao ar livre",budget:"Orçamento",b1:"Reduzido",b2:"Médio",b3:"Alto",goal:"O que quer alcançar",goalp:"ex. parecer mais cuidado, mudar de visual, um estilo mais elegante",body:"Foto de corpo inteiro (opcional, para o estilo de vestir)",run:"Iniciar consultoria",count:"Fotos: {n} de 3",ready:"Pronto.",conn:"A ligar ao consultor…",unav:"A análise com IA não está disponível nesta vista: abra a app a partir do link do claude.ai.",priv:"As fotos são enviadas ao Claude apenas para esta análise e não são guardadas; no dispositivo fica só o relatório. Conselhos indicativos.",work:"O consultor está a estudar o seu rosto",s1:"Qualidade das fotos e análise facial",s2:"Corte ideal e ranking",s3m:"Barba, cor e rotina",s3f:"Sobrancelhas, maquilhagem, cor e rotina",s4:"Estilo, cores e guarda-roupa",s5:"O seu visual à medida",stop:"Consultoria interrompida.",retry:"Tentar de novo",back:"Voltar às fotos",rate:"Demasiados pedidos: aguarde um minuto e tente de novo.",nogrant:"A análise precisa de autorização para a app usar o Claude.",rtitle:"O seu relatório de imagem",qual:"Qualidade das fotos",verdict:"A recomendação do seu consultor",plan:"Plano de ação",sec1:"Análise facial",sec2:"O corte ideal",sec3:"Os seus 5 melhores cortes",sec4:"Cortes a evitar",sec5m:"Barba",sec5f:"Sobrancelhas e maquilhagem",sec6:"Cor do cabelo e rotina",sec7:"Estilo e guarda-roupa",sec8:"Conselhos de imagem",ageAp:"Idade aparente",strengths:"Pontos fortes",enhance:"A valorizar",downplay:"A disfarçar",why:"Porque lhe favorece",conveys:"O que transmite",improves:"O que melhora",upkeep:"Manutenção",cBarb:"Copiar ficha técnica",cSim:"Copiar prompt de simulação",more:"Saber mais",simNote:"Para se ver com um corte, cole o prompt com a sua foto frontal num gerador de imagens (por exemplo ChatGPT ou Gemini).",copyAll:"Copiar todo o relatório",styles:"Estilos recomendados",mistakes:"Erros a corrigir",hcolor:"Cor do cabelo",avoid:"Evitar",routine:"Rotina diária",products:"Produtos",arche:"Os estilos que o representam",palette:"A sua paleta",undertone:"Subtom",avColors:"Cores a evitar",fit:"Caimento",neck:"Golas e decotes",glasses:"Óculos",acc:"Acessórios",keyp:"Peças-chave",outfit:"Visual",chatT:"Fale com o consultor",chatS:"Já conhece o seu relatório: peça alternativas, detalhes ou como explicar ao barbeiro.",chatP:"Escreva uma pergunta…",send:"Enviar",q1:"Como peço ao barbeiro?",q2:"Explique a segunda opção",q3:"De que produtos preciso?",q4:"O que devo comprar primeiro?",copied:"Copiado",nocopy:"Não é possível copiar aqui",chatErr:"Não consigo responder agora, tente de novo."},
+zh:{lang:"简体中文",sub:"你的私人形象顾问",new:"重新分析",h1s:"为你量身定制的形象咨询",lead:"拍摄或上传三张清晰照片：正面光线、不戴眼镜。顾问会研究你的脸型、发质和肤色，为你选出最合适的造型，并解释原因。",masc:"男士形象",fem:"女士形象",shoot:"拍照",pick:"相册",front:"正面",fronth:"脸部朝前，看向镜头",left:"左侧面",lefth:"转身 90°",right:"右侧面",righth:"转向另一侧",camNote:"在手机上，“拍照”会打开前置摄像头（侧面照可请人帮忙或借助镜子）；在电脑上会打开摄像头（在 Claude 中则选择文件）。",age:"年龄",agep:"例如 32",time:"早上打理时间",t1:"少于 5 分钟",t2:"5–10 分钟",t3:"超过 10 分钟",job:"职业与场合",jobp:"例如 办公室、创意行业、户外",budget:"预算",b1:"有限",b2:"中等",b3:"较高",goal:"你想达到的效果",goalp:"例如 看起来更精致、换个造型、更优雅的风格",body:"全身照（可选，用于穿搭建议）",run:"开始咨询",count:"照片：{n} / 3",ready:"准备就绪。",conn:"正在连接顾问…",unav:"此视图无法使用 AI 分析：请通过 claude.ai 链接打开应用。",priv:"照片仅为本次分析发送给 Claude，不会保存；设备上只保留文字报告。建议仅供参考。",work:"顾问正在研究你的面部",s1:"照片质量与面部分析",s2:"理想发型与排名",s3m:"胡须、发色与日常护理",s3f:"眉毛、妆容、发色与日常护理",s4:"风格、色彩与衣橱",s5:"为你定制的造型",stop:"咨询已中断。",retry:"重试",back:"返回照片",rate:"请求过于频繁：请等一分钟再试。",nogrant:"分析需要允许应用使用 Claude。",rtitle:"你的形象报告",qual:"照片质量",verdict:"顾问的推荐",plan:"行动计划",sec1:"面部分析",sec2:"理想发型",sec3:"最适合你的 5 款发型",sec4:"应避免的发型",sec5m:"胡须",sec5f:"眉毛与妆容",sec6:"发色与日常护理",sec7:"风格与衣橱",sec8:"形象建议",ageAp:"看起来的年龄",strengths:"优势",enhance:"应突出",downplay:"应弱化",why:"为什么适合你",conveys:"传达的气质",improves:"改善之处",upkeep:"打理难度",cBarb:"复制技术说明",cSim:"复制模拟提示词",more:"详细了解",simNote:"想看自己换发型的效果，可将提示词连同正面照一起粘贴到图像生成工具（例如 ChatGPT 或 Gemini）。",copyAll:"复制完整报告",styles:"推荐款式",mistakes:"需要纠正的问题",hcolor:"发色",avoid:"避免",routine:"日常护理",products:"产品",arche:"最能代表你的风格",palette:"你的色彩",undertone:"肤色底调",avColors:"应避免的颜色",fit:"版型",neck:"领型",glasses:"眼镜",acc:"配饰",keyp:"关键单品",outfit:"搭配",chatT:"与顾问对话",chatS:"顾问已了解你的报告：可询问其他选择、细节，或如何向理发师说明。",chatP:"输入问题…",send:"发送",q1:"我该怎么跟理发师说？",q2:"讲讲第二个选项",q3:"我需要哪些产品？",q4:"应该先买什么？",copied:"已复制",nocopy:"此处不允许复制",chatErr:"暂时无法回答，请重试。"}};
+const L2={
+it:{tabR:"Report",tabS:"Make me a star",tabB:"Shopping",starL:"Scegli un attore, un cantante, un calciatore o un personaggio di un film: il consulente adatta il suo stile al tuo viso e ti dice cosa copiare e cosa no.",starAuto:"A chi puoi ispirarti",starFind:"Scopri le tue star",starNote:"I suggerimenti si basano sui tratti del tuo report (forma del viso, capelli, colori, barba): sono fonti d'ispirazione per lo stile, non un confronto di somiglianza facciale.",cA:"Attori",cS:"Cantanti",cF:"Calciatori",cC:"Personaggi di film",starPh:"Oppure scrivi un nome…",starGo:"Adatta il suo stile a me",fit:"Compatibilità",shared:"In comune con te",borrow:"Cosa copiare",adapt:"Cosa adattare",sig:"Il suo stile",works:"Funziona su di te",haircut:"Taglio",thinking:"Il consulente ci sta pensando…",shopL:"Ricerche pronte sui negozi online, nuovo e usato, con la tua taglia. I link aprono una ricerca: controlla sempre prezzo, venditore e taglia prima di comprare.",sizeT:"Le tue misure",top:"Taglia (sopra)",bottom:"Taglia pantaloni",shoe:"Numero di scarpe",market:"Paese",all:"Tutto",kCl:"Abbigliamento",kSh:"Scarpe",kAc:"Accessori",kGr:"Styling e grooming",kSk:"Creme e cura della pelle",srch:"Cerca su:",noShop:"Nessun articolo: completa prima la consulenza.",sizeW:"taglia",shoeW:"numero",fromStar:"Look di"},
+en:{tabR:"Report",tabS:"Make me a star",tabB:"Shopping",starL:"Pick an actor, singer, footballer or film character: your consultant adapts their style to your face and tells you what to copy and what not to.",starAuto:"Who you can take inspiration from",starFind:"Find my stars",starNote:"Suggestions are based on the traits in your report (face shape, hair, colouring, beard): they are style inspiration, not a facial likeness comparison.",cA:"Actors",cS:"Singers",cF:"Footballers",cC:"Film characters",starPh:"Or type a name…",starGo:"Adapt their style to me",fit:"Fit",shared:"What you share",borrow:"What to copy",adapt:"What to adapt",sig:"Their style",works:"What works on you",haircut:"Haircut",thinking:"Your consultant is thinking…",shopL:"Ready-made searches on online shops, new and second-hand, with your size. Links open a search: always check price, seller and size before buying.",sizeT:"Your sizes",top:"Top size",bottom:"Trouser size",shoe:"Shoe size",market:"Country",all:"All",kCl:"Clothing",kSh:"Shoes",kAc:"Accessories",kGr:"Styling and grooming",kSk:"Creams and skincare",srch:"Search on:",noShop:"No items yet: complete the consultation first.",sizeW:"size",shoeW:"size",fromStar:"Look of"},
+fr:{tabR:"Rapport",tabS:"Make me a star",tabB:"Shopping",starL:"Choisissez un acteur, un chanteur, un footballeur ou un personnage de film : votre conseiller adapte son style à votre visage et vous dit quoi copier ou non.",starAuto:"De qui vous inspirer",starFind:"Découvrir mes stars",starNote:"Les suggestions reposent sur les traits de votre rapport (forme du visage, cheveux, couleurs, barbe) : ce sont des inspirations de style, pas une comparaison de ressemblance faciale.",cA:"Acteurs",cS:"Chanteurs",cF:"Footballeurs",cC:"Personnages de film",starPh:"Ou tapez un nom…",starGo:"Adapter son style pour moi",fit:"Compatibilité",shared:"Points communs",borrow:"À copier",adapt:"À adapter",sig:"Son style",works:"Ce qui vous va",haircut:"Coupe",thinking:"Votre conseiller réfléchit…",shopL:"Recherches prêtes sur les boutiques en ligne, neuf et seconde main, avec votre taille. Les liens ouvrent une recherche : vérifiez toujours prix, vendeur et taille avant d'acheter.",sizeT:"Vos tailles",top:"Taille (haut)",bottom:"Taille pantalon",shoe:"Pointure",market:"Pays",all:"Tout",kCl:"Vêtements",kSh:"Chaussures",kAc:"Accessoires",kGr:"Coiffage et soin",kSk:"Crèmes et soin de la peau",srch:"Chercher sur :",noShop:"Aucun article : terminez d'abord le conseil.",sizeW:"taille",shoeW:"pointure",fromStar:"Look de"},
+es:{tabR:"Informe",tabS:"Make me a star",tabB:"Shopping",starL:"Elige un actor, cantante, futbolista o personaje de película: tu asesor adapta su estilo a tu rostro y te dice qué copiar y qué no.",starAuto:"En quién inspirarte",starFind:"Descubre tus estrellas",starNote:"Las sugerencias se basan en los rasgos de tu informe (forma del rostro, pelo, colores, barba): son inspiración de estilo, no una comparación de parecido facial.",cA:"Actores",cS:"Cantantes",cF:"Futbolistas",cC:"Personajes de cine",starPh:"O escribe un nombre…",starGo:"Adapta su estilo a mí",fit:"Compatibilidad",shared:"Lo que compartís",borrow:"Qué copiar",adapt:"Qué adaptar",sig:"Su estilo",works:"Lo que te funciona",haircut:"Corte",thinking:"Tu asesor lo está pensando…",shopL:"Búsquedas listas en tiendas online, nuevo y segunda mano, con tu talla. Los enlaces abren una búsqueda: revisa siempre precio, vendedor y talla antes de comprar.",sizeT:"Tus medidas",top:"Talla (arriba)",bottom:"Talla de pantalón",shoe:"Número de calzado",market:"País",all:"Todo",kCl:"Ropa",kSh:"Calzado",kAc:"Accesorios",kGr:"Styling y cuidado",kSk:"Cremas y cuidado de la piel",srch:"Buscar en:",noShop:"Aún no hay artículos: completa primero la asesoría.",sizeW:"talla",shoeW:"número",fromStar:"Look de"},
+pt:{tabR:"Relatório",tabS:"Make me a star",tabB:"Compras",starL:"Escolha um ator, cantor, futebolista ou personagem de filme: o consultor adapta o estilo ao seu rosto e diz-lhe o que copiar e o que não.",starAuto:"Em quem se inspirar",starFind:"Descobrir as minhas estrelas",starNote:"As sugestões baseiam-se nos traços do seu relatório (formato do rosto, cabelo, cores, barba): são inspiração de estilo, não uma comparação de parecença facial.",cA:"Atores",cS:"Cantores",cF:"Futebolistas",cC:"Personagens de cinema",starPh:"Ou escreva um nome…",starGo:"Adaptar o estilo a mim",fit:"Compatibilidade",shared:"O que têm em comum",borrow:"O que copiar",adapt:"O que adaptar",sig:"O estilo",works:"O que resulta em si",haircut:"Corte",thinking:"O consultor está a pensar…",shopL:"Pesquisas prontas em lojas online, novo e usado, com o seu tamanho. Os links abrem uma pesquisa: confirme sempre preço, vendedor e tamanho antes de comprar.",sizeT:"As suas medidas",top:"Tamanho (cima)",bottom:"Tamanho de calças",shoe:"Número de calçado",market:"País",all:"Tudo",kCl:"Roupa",kSh:"Calçado",kAc:"Acessórios",kGr:"Styling e cuidado",kSk:"Cremes e cuidado da pele",srch:"Procurar em:",noShop:"Ainda sem artigos: conclua primeiro a consultoria.",sizeW:"tamanho",shoeW:"número",fromStar:"Visual de"},
+zh:{tabR:"报告",tabS:"Make me a star",tabB:"购物",starL:"选择一位演员、歌手、足球运动员或电影角色：顾问会把他们的风格调整到适合你的脸型，并告诉你哪些可以模仿、哪些不行。",starAuto:"你可以借鉴谁",starFind:"发现我的明星",starNote:"建议基于报告中的特征（脸型、发质、肤色、胡须），是风格灵感，并非面部相似度比对。",cA:"演员",cS:"歌手",cF:"足球运动员",cC:"电影角色",starPh:"或输入一个名字…",starGo:"为我调整他的风格",fit:"契合度",shared:"共同点",borrow:"可以模仿",adapt:"需要调整",sig:"标志性风格",works:"适合你的部分",haircut:"发型",thinking:"顾问正在思考…",shopL:"已为你准备好在线商店的搜索（新品和二手），并附上你的尺码。链接打开的是搜索结果：购买前请务必核对价格、卖家和尺码。",sizeT:"你的尺码",top:"上衣尺码",bottom:"裤子尺码",shoe:"鞋码",market:"国家/地区",all:"全部",kCl:"服装",kSh:"鞋子",kAc:"配饰",kGr:"造型与护理",kSk:"面霜与护肤",srch:"搜索：",noShop:"暂无商品：请先完成咨询。",sizeW:"尺码",shoeW:"码",fromStar:"造型："}};
+for(const k in L2)Object.assign(L[k],L2[k]);
+const L3={
+it:{tabI:"Insta Me",instaL:"Scegli il contesto del post: il consulente ti suggerisce pose, lato migliore, luce, filtro, didascalie, hashtag e la musica più adatta alla tua immagine.",ctx:"Contesto",x1:"Selfie",x2:"Outfit del giorno",x3:"Viaggio",x4:"Palestra e sport",x5:"Lavoro e LinkedIn",x6:"Serata",x7:"Mare",x8:"Appuntamento",vibe:"Atmosfera o messaggio (facoltativo)",vibeP:"es. elegante ma rilassato, ironico, motivazionale",postPic:"Foto da pubblicare (facoltativa: il consulente la valuta)",instaGo:"Crea il mio post",poses:"Pose consigliate",bestSide:"Il tuo lato migliore",light:"Luce e inquadratura",edit:"Filtro ed editing",captions:"Didascalie",tags:"Hashtag",copyTags:"Copia hashtag",music:"Musica",listen:"Ascolta su:",tips:"Per più visibilità",photoFb:"Sulla tua foto",instaNote:"Like e follower non sono garantiti: contano contenuti autentici e costanti. Verifica che il brano sia nella libreria musicale di Instagram."},
+en:{tabI:"Insta Me",instaL:"Pick the context of your post: your consultant suggests poses, your best side, light, filter, captions, hashtags and the music that best fits your image.",ctx:"Context",x1:"Selfie",x2:"Outfit of the day",x3:"Travel",x4:"Gym and sport",x5:"Work and LinkedIn",x6:"Night out",x7:"Beach",x8:"Date",vibe:"Mood or message (optional)",vibeP:"e.g. smart but relaxed, ironic, motivational",postPic:"Photo to post (optional: your consultant will review it)",instaGo:"Create my post",poses:"Recommended poses",bestSide:"Your best side",light:"Light and framing",edit:"Filter and editing",captions:"Captions",tags:"Hashtags",copyTags:"Copy hashtags",music:"Music",listen:"Listen on:",tips:"For more reach",photoFb:"About your photo",instaNote:"Likes and followers aren't guaranteed: authentic, consistent content matters most. Check the track is in Instagram's music library."},
+fr:{tabI:"Insta Me",instaL:"Choisissez le contexte de votre publication : votre conseiller propose poses, meilleur profil, lumière, filtre, légendes, hashtags et la musique la plus adaptée à votre image.",ctx:"Contexte",x1:"Selfie",x2:"Tenue du jour",x3:"Voyage",x4:"Sport",x5:"Travail et LinkedIn",x6:"Soirée",x7:"Plage",x8:"Rendez-vous",vibe:"Ambiance ou message (facultatif)",vibeP:"ex. élégant mais détendu, ironique, motivant",postPic:"Photo à publier (facultative : votre conseiller l'évalue)",instaGo:"Créer ma publication",poses:"Poses conseillées",bestSide:"Votre meilleur profil",light:"Lumière et cadrage",edit:"Filtre et retouche",captions:"Légendes",tags:"Hashtags",copyTags:"Copier les hashtags",music:"Musique",listen:"Écouter sur :",tips:"Pour plus de visibilité",photoFb:"Sur votre photo",instaNote:"Likes et abonnés ne sont pas garantis : un contenu authentique et régulier compte le plus. Vérifiez que le morceau est dans la bibliothèque musicale d'Instagram."},
+es:{tabI:"Insta Me",instaL:"Elige el contexto de tu publicación: tu asesor te sugiere poses, tu mejor perfil, luz, filtro, textos, hashtags y la música que mejor encaja con tu imagen.",ctx:"Contexto",x1:"Selfie",x2:"Outfit del día",x3:"Viaje",x4:"Gimnasio y deporte",x5:"Trabajo y LinkedIn",x6:"Noche",x7:"Playa",x8:"Cita",vibe:"Ambiente o mensaje (opcional)",vibeP:"p. ej. elegante pero relajado, irónico, motivador",postPic:"Foto para publicar (opcional: tu asesor la valora)",instaGo:"Crear mi publicación",poses:"Poses recomendadas",bestSide:"Tu mejor perfil",light:"Luz y encuadre",edit:"Filtro y edición",captions:"Textos",tags:"Hashtags",copyTags:"Copiar hashtags",music:"Música",listen:"Escuchar en:",tips:"Para más visibilidad",photoFb:"Sobre tu foto",instaNote:"Los likes y seguidores no están garantizados: lo que más cuenta es un contenido auténtico y constante. Comprueba que la canción esté en la biblioteca musical de Instagram."},
+pt:{tabI:"Insta Me",instaL:"Escolha o contexto da publicação: o consultor sugere poses, o seu melhor perfil, luz, filtro, legendas, hashtags e a música que mais combina com a sua imagem.",ctx:"Contexto",x1:"Selfie",x2:"Look do dia",x3:"Viagem",x4:"Ginásio e desporto",x5:"Trabalho e LinkedIn",x6:"Noite",x7:"Praia",x8:"Encontro",vibe:"Ambiente ou mensagem (opcional)",vibeP:"ex. elegante mas descontraído, irónico, motivacional",postPic:"Foto a publicar (opcional: o consultor avalia-a)",instaGo:"Criar a minha publicação",poses:"Poses recomendadas",bestSide:"O seu melhor perfil",light:"Luz e enquadramento",edit:"Filtro e edição",captions:"Legendas",tags:"Hashtags",copyTags:"Copiar hashtags",music:"Música",listen:"Ouvir em:",tips:"Para mais visibilidade",photoFb:"Sobre a sua foto",instaNote:"Gostos e seguidores não são garantidos: o que mais conta é conteúdo autêntico e constante. Confirme que a música está na biblioteca musical do Instagram."},
+zh:{tabI:"Insta Me",instaL:"选择帖子的场景：顾问会为你推荐姿势、最佳角度、光线、滤镜、文案、话题标签，以及最契合你形象的音乐。",ctx:"场景",x1:"自拍",x2:"今日穿搭",x3:"旅行",x4:"健身与运动",x5:"工作与 LinkedIn",x6:"夜晚外出",x7:"海边",x8:"约会",vibe:"氛围或想表达的内容（可选）",vibeP:"例如 优雅而轻松、幽默、励志",postPic:"要发布的照片（可选：顾问会点评）",instaGo:"生成我的帖子",poses:"推荐姿势",bestSide:"你的最佳角度",light:"光线与构图",edit:"滤镜与修图",captions:"文案",tags:"话题标签",copyTags:"复制标签",music:"音乐",listen:"收听：",tips:"提升曝光",photoFb:"关于你的照片",instaNote:"点赞和粉丝无法保证：真实、持续的内容最重要。请确认歌曲在 Instagram 音乐库中可用。"}};
+for(const k in L3)Object.assign(L[k],L3[k]);
+const L4={
+it:{getT:"Apri Visago nell'app Claude",getB:"Le analisi di Visago sono fatte dall'intelligenza artificiale di Claude. Scarica Claude gratis, accedi e apri Visago dal suo link: la tua consulenza si sincronizza su telefono e computer.",getDl:"Scarica Claude",getOpen:"Apri Visago in Claude",synced:"Sincronizzato con il tuo account Claude"},
+en:{getT:"Open Visago in the Claude app",getB:"Visago's analyses are powered by Claude's AI. Download Claude for free, sign in and open Visago from its link: your consultation syncs across phone and computer.",getDl:"Download Claude",getOpen:"Open Visago in Claude",synced:"Synced with your Claude account"},
+fr:{getT:"Ouvrez Visago dans l'app Claude",getB:"Les analyses de Visago sont réalisées par l'IA de Claude. Téléchargez Claude gratuitement, connectez-vous et ouvrez Visago depuis son lien : votre conseil se synchronise entre téléphone et ordinateur.",getDl:"Télécharger Claude",getOpen:"Ouvrir Visago dans Claude",synced:"Synchronisé avec votre compte Claude"},
+es:{getT:"Abre Visago en la app de Claude",getB:"Los análisis de Visago los hace la IA de Claude. Descarga Claude gratis, inicia sesión y abre Visago desde su enlace: tu asesoría se sincroniza entre móvil y ordenador.",getDl:"Descargar Claude",getOpen:"Abrir Visago en Claude",synced:"Sincronizado con tu cuenta de Claude"},
+pt:{getT:"Abra o Visago na app Claude",getB:"As análises do Visago são feitas pela IA do Claude. Descarregue o Claude gratuitamente, inicie sessão e abra o Visago a partir do link: a sua consultoria sincroniza-se entre telemóvel e computador.",getDl:"Descarregar Claude",getOpen:"Abrir o Visago no Claude",synced:"Sincronizado com a sua conta Claude"},
+zh:{getT:"在 Claude 应用中打开 Visago",getB:"Visago 的分析由 Claude 的人工智能完成。免费下载 Claude，登录后通过链接打开 Visago：你的咨询会在手机和电脑之间同步。",getDl:"下载 Claude",getOpen:"在 Claude 中打开 Visago",synced:"已与你的 Claude 账户同步"}};
+for(const k in L4)Object.assign(L[k],L4[k]);
+const L5={
+it:{shT:"Condividi il tuo stile",shL:"Crea una card con la tua foto e il tuo nuovo look, pronta per WhatsApp, Instagram e Facebook.",shInc:"Includi la mia foto",shFilter:"Filtro",f1:"Naturale",f2:"Caldo",f3:"Freddo",f4:"Bianco e nero",f5:"Vintage",shSave:"Salva / condividi immagine",shIg:"Instagram non accetta condivisioni da link: salva l'immagine e pubblicala dall'app come post o storia. WhatsApp e Facebook condividono il testo e il link dell'app; l'immagine salvata si allega dalla chat.",shText:"Il mio nuovo look secondo Visago",shSaved:"Immagine pronta",shNo:"Salvataggio non disponibile qui",cardBy:"Look firmato da"},
+en:{shT:"Share your style",shL:"Create a card with your photo and your new look, ready for WhatsApp, Instagram and Facebook.",shInc:"Include my photo",shFilter:"Filter",f1:"Natural",f2:"Warm",f3:"Cool",f4:"Black and white",f5:"Vintage",shSave:"Save / share image",shIg:"Instagram doesn't accept shares from links: save the image and post it from the app as a post or story. WhatsApp and Facebook share the text and the app link; attach the saved image in the chat.",shText:"My new look by Visago",shSaved:"Image ready",shNo:"Saving isn't available here",cardBy:"Look styled by"},
+fr:{shT:"Partagez votre style",shL:"Créez une carte avec votre photo et votre nouveau look, prête pour WhatsApp, Instagram et Facebook.",shInc:"Inclure ma photo",shFilter:"Filtre",f1:"Naturel",f2:"Chaud",f3:"Froid",f4:"Noir et blanc",f5:"Vintage",shSave:"Enregistrer / partager l'image",shIg:"Instagram n'accepte pas le partage par lien : enregistrez l'image et publiez-la depuis l'app en post ou en story. WhatsApp et Facebook partagent le texte et le lien de l'app ; joignez l'image enregistrée dans la discussion.",shText:"Mon nouveau look selon Visago",shSaved:"Image prête",shNo:"Enregistrement indisponible ici",cardBy:"Look signé"},
+es:{shT:"Comparte tu estilo",shL:"Crea una tarjeta con tu foto y tu nuevo look, lista para WhatsApp, Instagram y Facebook.",shInc:"Incluir mi foto",shFilter:"Filtro",f1:"Natural",f2:"Cálido",f3:"Frío",f4:"Blanco y negro",f5:"Vintage",shSave:"Guardar / compartir imagen",shIg:"Instagram no acepta compartir desde enlaces: guarda la imagen y publícala desde la app como post o historia. WhatsApp y Facebook comparten el texto y el enlace de la app; adjunta la imagen guardada en el chat.",shText:"Mi nuevo look según Visago",shSaved:"Imagen lista",shNo:"No se puede guardar aquí",cardBy:"Look firmado por"},
+pt:{shT:"Partilhe o seu estilo",shL:"Crie um cartão com a sua foto e o seu novo visual, pronto para WhatsApp, Instagram e Facebook.",shInc:"Incluir a minha foto",shFilter:"Filtro",f1:"Natural",f2:"Quente",f3:"Frio",f4:"Preto e branco",f5:"Vintage",shSave:"Guardar / partilhar imagem",shIg:"O Instagram não aceita partilhas por link: guarde a imagem e publique-a na app como post ou story. WhatsApp e Facebook partilham o texto e o link da app; anexe a imagem guardada na conversa.",shText:"O meu novo visual segundo o Visago",shSaved:"Imagem pronta",shNo:"Não é possível guardar aqui",cardBy:"Visual assinado por"},
+zh:{shT:"分享你的风格",shL:"用你的照片和新造型生成一张卡片，可分享到 WhatsApp、Instagram 和 Facebook。",shInc:"包含我的照片",shFilter:"滤镜",f1:"自然",f2:"暖调",f3:"冷调",f4:"黑白",f5:"复古",shSave:"保存/分享图片",shIg:"Instagram 不支持通过链接分享：请保存图片后在应用中发布为帖子或快拍。WhatsApp 和 Facebook 分享的是文字和应用链接，保存的图片可在聊天中附上。",shText:"Visago 为我打造的新造型",shSaved:"图片已就绪",shNo:"此处无法保存",cardBy:"造型设计"}};
+for(const k in L5)Object.assign(L[k],L5[k]);
+const L6={
+it:{offT:"Analisi AI non ancora attiva",offB:"Puoi già esplorare l'app e scattare le foto. La consulenza si attiverà appena l'app sarà collegata all'intelligenza artificiale.",offHint:"Analisi AI non ancora attiva."},
+en:{offT:"AI analysis not active yet",offB:"You can already explore the app and take your photos. The consultation will switch on as soon as the app is connected to the AI.",offHint:"AI analysis not active yet."},
+fr:{offT:"Analyse IA pas encore active",offB:"Vous pouvez déjà explorer l'app et prendre vos photos. Le conseil s'activera dès que l'app sera connectée à l'intelligence artificielle.",offHint:"Analyse IA pas encore active."},
+es:{offT:"Análisis con IA aún no activo",offB:"Ya puedes explorar la app y hacer tus fotos. La asesoría se activará en cuanto la app esté conectada a la inteligencia artificial.",offHint:"Análisis con IA aún no activo."},
+pt:{offT:"Análise com IA ainda não ativa",offB:"Já pode explorar a app e tirar as suas fotos. A consultoria fica ativa assim que a app estiver ligada à inteligência artificial.",offHint:"Análise com IA ainda não ativa."},
+zh:{offT:"AI 分析尚未启用",offB:"你现在就可以浏览应用并拍摄照片。应用连接人工智能后，咨询功能即会启用。",offHint:"AI 分析尚未启用。"}};
+for(const k in L6)Object.assign(L[k],L6[k]);
+const L7={
+it:{tabG:"Guida taglio",gL:"La scheda da mostrare al barbiere o al parrucchiere: lunghezze per zona, tecnica passo passo, rifinitura e riferimenti visivi. Più sotto trovi i professionisti vicino a te.",gPick:"Scegli il taglio",gGo:"Crea la guida per il professionista",gShow:"Mostra questa schermata al barbiere",gZones:"Lunghezze per zona",gSteps:"Come realizzarlo",gFinish:"Rifinitura e styling in salone",gHome:"Styling a casa",gAvoid:"Errori da evitare",gMaint:"Mantenimento",gRefs:"Foto e video di riferimento",gRefsNote:"I link aprono ricerche già pronte: scegli 2-3 foto che ti piacciono e mostrale al professionista.",gCopy:"Copia la guida",gWa:"Invia al barbiere su WhatsApp",fT:"Trova il professionista giusto",fL:"Cerca barbieri e parrucchieri vicino a te specializzati in questo taglio, con recensioni, pagina Instagram e prenotazione online.",fCityP:"Città o quartiere, es. Toulouse Capitole",fLoc:"Usa la mia posizione",fLocNo:"Posizione non disponibile qui: scrivi la città.",fLocOk:"Posizione trovata.",fNote:"Visago non valuta direttamente i saloni: i risultati vengono da Google Maps, Planity, Treatwell e Instagram. Prima di prenotare controlla nel portfolio foto di questo taglio e le recensioni recenti.",fMaps:"Google Maps",fBook:"Prenotazione online",fIg:"Profili Instagram",fTags:"Hashtag della tua zona"},
+en:{tabG:"Cut guide",gL:"The sheet to show your barber or hairdresser: lengths by zone, step-by-step technique, finish and visual references. Below you'll find professionals near you.",gPick:"Choose the cut",gGo:"Create the guide for the professional",gShow:"Show this screen to your barber",gZones:"Lengths by zone",gSteps:"How to do it",gFinish:"Finish and styling in the salon",gHome:"Styling at home",gAvoid:"Mistakes to avoid",gMaint:"Upkeep",gRefs:"Reference photos and videos",gRefsNote:"Links open ready-made searches: pick 2-3 photos you like and show them to the professional.",gCopy:"Copy the guide",gWa:"Send to your barber on WhatsApp",fT:"Find the right professional",fL:"Search barbers and hairdressers near you who specialise in this cut, with reviews, Instagram page and online booking.",fCityP:"City or neighbourhood, e.g. Toulouse Capitole",fLoc:"Use my location",fLocNo:"Location isn't available here: type your city.",fLocOk:"Location found.",fNote:"Visago doesn't rate salons itself: results come from Google Maps, Planity, Treatwell and Instagram. Before booking, check the portfolio for this cut and recent reviews.",fMaps:"Google Maps",fBook:"Online booking",fIg:"Instagram profiles",fTags:"Local hashtags"},
+fr:{tabG:"Guide coupe",gL:"La fiche à montrer à votre barbier ou coiffeur : longueurs par zone, technique pas à pas, finitions et références visuelles. Plus bas, les professionnels près de chez vous.",gPick:"Choisissez la coupe",gGo:"Créer le guide pour le professionnel",gShow:"Montrez cet écran à votre barbier",gZones:"Longueurs par zone",gSteps:"Comment la réaliser",gFinish:"Finition et coiffage au salon",gHome:"Coiffage à la maison",gAvoid:"Erreurs à éviter",gMaint:"Entretien",gRefs:"Photos et vidéos de référence",gRefsNote:"Les liens ouvrent des recherches prêtes : choisissez 2-3 photos qui vous plaisent et montrez-les au professionnel.",gCopy:"Copier le guide",gWa:"Envoyer au barbier sur WhatsApp",fT:"Trouver le bon professionnel",fL:"Cherchez des barbiers et coiffeurs près de chez vous spécialisés dans cette coupe, avec avis, page Instagram et réservation en ligne.",fCityP:"Ville ou quartier, ex. Toulouse Capitole",fLoc:"Utiliser ma position",fLocNo:"Position indisponible ici : saisissez votre ville.",fLocOk:"Position trouvée.",fNote:"Visago n'évalue pas lui-même les salons : les résultats viennent de Google Maps, Planity, Treatwell et Instagram. Avant de réserver, vérifiez dans le portfolio des photos de cette coupe et les avis récents.",fMaps:"Google Maps",fBook:"Réservation en ligne",fIg:"Profils Instagram",fTags:"Hashtags locaux"},
+es:{tabG:"Guía de corte",gL:"La ficha para enseñar a tu barbero o peluquero: largos por zona, técnica paso a paso, acabado y referencias visuales. Más abajo, profesionales cerca de ti.",gPick:"Elige el corte",gGo:"Crear la guía para el profesional",gShow:"Enseña esta pantalla a tu barbero",gZones:"Largos por zona",gSteps:"Cómo hacerlo",gFinish:"Acabado y peinado en el salón",gHome:"Peinado en casa",gAvoid:"Errores a evitar",gMaint:"Mantenimiento",gRefs:"Fotos y vídeos de referencia",gRefsNote:"Los enlaces abren búsquedas listas: elige 2-3 fotos que te gusten y enséñaselas al profesional.",gCopy:"Copiar la guía",gWa:"Enviar al barbero por WhatsApp",fT:"Encuentra al profesional adecuado",fL:"Busca barberos y peluqueros cerca de ti especializados en este corte, con reseñas, página de Instagram y reserva online.",fCityP:"Ciudad o barrio, p. ej. Madrid Malasaña",fLoc:"Usar mi ubicación",fLocNo:"Ubicación no disponible aquí: escribe tu ciudad.",fLocOk:"Ubicación encontrada.",fNote:"Visago no valora los salones por sí mismo: los resultados vienen de Google Maps, Planity, Treatwell e Instagram. Antes de reservar, revisa en el portfolio fotos de este corte y reseñas recientes.",fMaps:"Google Maps",fBook:"Reserva online",fIg:"Perfiles de Instagram",fTags:"Hashtags de tu zona"},
+pt:{tabG:"Guia de corte",gL:"A ficha para mostrar ao barbeiro ou cabeleireiro: comprimentos por zona, técnica passo a passo, acabamento e referências visuais. Mais abaixo, profissionais perto de si.",gPick:"Escolha o corte",gGo:"Criar o guia para o profissional",gShow:"Mostre este ecrã ao barbeiro",gZones:"Comprimentos por zona",gSteps:"Como fazer",gFinish:"Acabamento e styling no salão",gHome:"Styling em casa",gAvoid:"Erros a evitar",gMaint:"Manutenção",gRefs:"Fotos e vídeos de referência",gRefsNote:"Os links abrem pesquisas prontas: escolha 2-3 fotos de que gosta e mostre-as ao profissional.",gCopy:"Copiar o guia",gWa:"Enviar ao barbeiro por WhatsApp",fT:"Encontre o profissional certo",fL:"Procure barbeiros e cabeleireiros perto de si especializados neste corte, com avaliações, página de Instagram e marcação online.",fCityP:"Cidade ou bairro, ex. Lisboa Chiado",fLoc:"Usar a minha localização",fLocNo:"Localização indisponível aqui: escreva a cidade.",fLocOk:"Localização encontrada.",fNote:"O Visago não avalia os salões: os resultados vêm do Google Maps, Planity, Treatwell e Instagram. Antes de marcar, veja no portfólio fotos deste corte e avaliações recentes.",fMaps:"Google Maps",fBook:"Marcação online",fIg:"Perfis de Instagram",fTags:"Hashtags da sua zona"},
+zh:{tabG:"剪发指南",gL:"可直接给理发师看的说明：各区域长度、分步技法、收尾和参考图片。下方可查找你附近的专业人士。",gPick:"选择发型",gGo:"生成给理发师的指南",gShow:"把这个页面给理发师看",gZones:"各区域长度",gSteps:"操作步骤",gFinish:"店内收尾与造型",gHome:"在家打理",gAvoid:"应避免的错误",gMaint:"维护",gRefs:"参考图片与视频",gRefsNote:"链接会打开现成的搜索：挑选 2-3 张喜欢的图片给理发师看。",gCopy:"复制指南",gWa:"通过 WhatsApp 发给理发师",fT:"找到合适的专业人士",fL:"搜索你附近擅长这款发型的理发师和发型师，查看评价、Instagram 主页和在线预约。",fCityP:"城市或街区，例如 上海 静安",fLoc:"使用我的位置",fLocNo:"此处无法获取位置：请输入城市。",fLocOk:"已获取位置。",fNote:"Visago 不直接评估门店：结果来自 Google 地图、Planity、Treatwell 和 Instagram。预约前请查看作品集中的该发型照片和近期评价。",fMaps:"Google 地图",fBook:"在线预约",fIg:"Instagram 主页",fTags:"本地话题标签"}};
+for(const k in L7)Object.assign(L[k],L7[k]);
+const L8={
+it:{camTake:"Scatta la foto",camCancel:"Annulla",camNo:"Dentro Claude la webcam del computer non è disponibile: si apre la galleria. Per scattare usa il telefono, oppure il link GitHub/Vercel dal PC.",camErr:"Webcam non disponibile: controlla il permesso del browser oppure usa Galleria."},
+en:{camTake:"Take photo",camCancel:"Cancel",camNo:"Inside Claude the computer's webcam isn't available, so your files open instead. To take a photo use your phone, or the GitHub/Vercel link on your computer.",camErr:"Webcam not available: check the browser permission or use Gallery."},
+fr:{camTake:"Prendre la photo",camCancel:"Annuler",camNo:"Dans Claude, la webcam de l'ordinateur n'est pas disponible : vos fichiers s'ouvrent à la place. Pour prendre une photo, utilisez votre téléphone ou le lien GitHub/Vercel sur l'ordinateur.",camErr:"Webcam indisponible : vérifiez l'autorisation du navigateur ou utilisez Galerie."},
+es:{camTake:"Hacer la foto",camCancel:"Cancelar",camNo:"Dentro de Claude la webcam del ordenador no está disponible: se abren tus archivos. Para hacer la foto usa el móvil o el enlace de GitHub/Vercel en el ordenador.",camErr:"Webcam no disponible: revisa el permiso del navegador o usa Galería."},
+pt:{camTake:"Tirar a foto",camCancel:"Cancelar",camNo:"Dentro do Claude a webcam do computador não está disponível: abrem-se os ficheiros. Para tirar a foto use o telemóvel ou o link GitHub/Vercel no computador.",camErr:"Webcam indisponível: verifique a permissão do navegador ou use Galeria."},
+zh:{camTake:"拍照",camCancel:"取消",camNo:"在 Claude 中无法使用电脑摄像头，因此会打开文件选择。请用手机拍照，或在电脑上使用 GitHub/Vercel 链接。",camErr:"无法使用摄像头：请检查浏览器权限或使用相册。"}};
+for(const k in L8)Object.assign(L[k],L8[k]);
+const L9={
+it:{whyQ:"Perché?",details:"Dettagli",fs_oval:"Ovale",fs_round:"Tondo",fs_square:"Quadrato",fs_rectangle:"Allungato",fs_heart:"Cuore",fs_diamond:"Diamante",fs_triangle:"Triangolo"},
+en:{whyQ:"Why?",details:"Details",fs_oval:"Oval",fs_round:"Round",fs_square:"Square",fs_rectangle:"Oblong",fs_heart:"Heart",fs_diamond:"Diamond",fs_triangle:"Triangle"},
+fr:{whyQ:"Pourquoi ?",details:"Détails",fs_oval:"Ovale",fs_round:"Rond",fs_square:"Carré",fs_rectangle:"Allongé",fs_heart:"Cœur",fs_diamond:"Diamant",fs_triangle:"Triangle"},
+es:{whyQ:"¿Por qué?",details:"Detalles",fs_oval:"Ovalado",fs_round:"Redondo",fs_square:"Cuadrado",fs_rectangle:"Alargado",fs_heart:"Corazón",fs_diamond:"Diamante",fs_triangle:"Triángulo"},
+pt:{whyQ:"Porquê?",details:"Detalhes",fs_oval:"Oval",fs_round:"Redondo",fs_square:"Quadrado",fs_rectangle:"Alongado",fs_heart:"Coração",fs_diamond:"Diamante",fs_triangle:"Triângulo"},
+zh:{whyQ:"为什么？",details:"详情",fs_oval:"椭圆脸",fs_round:"圆脸",fs_square:"方脸",fs_rectangle:"长脸",fs_heart:"心形脸",fs_diamond:"菱形脸",fs_triangle:"三角脸"}};
+for(const k in L9)Object.assign(L[k],L9[k]);
+const L10={
+it:{rCut:"Vedimi con questo taglio",rBeard:"Prova questa barba",rColor:"Prova il colore",rFit:"Prova l'outfit",rFull:"Vedimi con il look completo",rStar:"Il suo stile su di me",rMaking:"Sto creando il tuo rendering… (circa 15-30 secondi)",rBefore:"Prima",rAfter:"Dopo",rNeed:"Per il rendering serve la tua foto",rConsent:"Confermo che la foto è mia o che ho il consenso della persona ritratta. Per il rendering la foto viene inviata al servizio di immagini AI di Google.",rGo:"Crea il rendering",rErr:"Rendering non riuscito, riprova tra poco.",rNote:"Anteprima generata dall'AI: utile per immaginarti, non è una garanzia del risultato finale.",rTries:"Le tue prove",close:"Chiudi",starPics:"Foto di"},
+en:{rCut:"See me with this cut",rBeard:"Try this beard",rColor:"Try the colour",rFit:"Try the outfit",rFull:"See me with the full look",rStar:"Their style on me",rMaking:"Creating your rendering… (about 15-30 seconds)",rBefore:"Before",rAfter:"After",rNeed:"Your photo is needed for the rendering",rConsent:"I confirm the photo is of me or I have the consent of the person pictured. For rendering, the photo is sent to Google's AI image service.",rGo:"Create the rendering",rErr:"Rendering failed, please try again shortly.",rNote:"AI-generated preview: useful to picture yourself, not a guarantee of the final result.",rTries:"Your try-ons",close:"Close",starPics:"Photos of"},
+fr:{rCut:"Me voir avec cette coupe",rBeard:"Essayer cette barbe",rColor:"Essayer la couleur",rFit:"Essayer la tenue",rFull:"Me voir avec le look complet",rStar:"Son style sur moi",rMaking:"Création de votre rendu… (environ 15-30 secondes)",rBefore:"Avant",rAfter:"Après",rNeed:"Votre photo est nécessaire pour le rendu",rConsent:"Je confirme que la photo est la mienne ou que j'ai le consentement de la personne photographiée. Pour le rendu, la photo est envoyée au service d'images IA de Google.",rGo:"Créer le rendu",rErr:"Le rendu a échoué, réessayez dans un instant.",rNote:"Aperçu généré par l'IA : utile pour vous projeter, ce n'est pas une garantie du résultat final.",rTries:"Vos essais",close:"Fermer",starPics:"Photos de"},
+es:{rCut:"Verme con este corte",rBeard:"Probar esta barba",rColor:"Probar el color",rFit:"Probar el look",rFull:"Verme con el look completo",rStar:"Su estilo en mí",rMaking:"Creando tu render… (unos 15-30 segundos)",rBefore:"Antes",rAfter:"Después",rNeed:"Para el render se necesita tu foto",rConsent:"Confirmo que la foto es mía o que tengo el consentimiento de la persona retratada. Para el render, la foto se envía al servicio de imágenes IA de Google.",rGo:"Crear el render",rErr:"El render ha fallado, inténtalo de nuevo en un momento.",rNote:"Vista previa generada por IA: útil para imaginarte, no garantiza el resultado final.",rTries:"Tus pruebas",close:"Cerrar",starPics:"Fotos de"},
+pt:{rCut:"Ver-me com este corte",rBeard:"Experimentar esta barba",rColor:"Experimentar a cor",rFit:"Experimentar o visual",rFull:"Ver-me com o visual completo",rStar:"O estilo dele em mim",rMaking:"A criar o seu render… (cerca de 15-30 segundos)",rBefore:"Antes",rAfter:"Depois",rNeed:"Para o render é precisa a sua foto",rConsent:"Confirmo que a foto é minha ou que tenho o consentimento da pessoa retratada. Para o render, a foto é enviada ao serviço de imagens IA da Google.",rGo:"Criar o render",rErr:"O render falhou, tente novamente daqui a pouco.",rNote:"Pré-visualização gerada por IA: útil para se imaginar, não garante o resultado final.",rTries:"As suas provas",close:"Fechar",starPics:"Fotos de"},
+zh:{rCut:"看看我剪这个发型",rBeard:"试试这款胡须",rColor:"试试这个发色",rFit:"试穿这套搭配",rFull:"看看完整造型",rStar:"把他的风格用在我身上",rMaking:"正在生成效果图…（约 15-30 秒）",rBefore:"之前",rAfter:"之后",rNeed:"生成效果图需要你的照片",rConsent:"我确认照片是我本人，或已获得照片中人物的同意。生成效果图时，照片会发送到 Google 的 AI 图像服务。",rGo:"生成效果图",rErr:"生成失败，请稍后重试。",rNote:"AI 生成的预览：帮助你想象效果，不代表最终结果。",rTries:"你的试戴",close:"关闭",starPics:"图片："}};
+for(const k in L10)Object.assign(L[k],L10[k]);
+const L11={
+it:{tapHint:"Tocca un'immagine per vedere i dettagli",autoR:"✨ Crea subito le anteprime fotorealistiche di tagli, barba e outfit",rTryMe:"Vedimi così"},
+en:{tapHint:"Tap an image to see the details",autoR:"✨ Create photorealistic previews of cuts, beard and outfits right away",rTryMe:"See me like this"},
+fr:{tapHint:"Touchez une image pour voir les détails",autoR:"✨ Créer tout de suite les aperçus photoréalistes des coupes, barbe et tenues",rTryMe:"Me voir comme ça"},
+es:{tapHint:"Toca una imagen para ver los detalles",autoR:"✨ Crear ya las vistas fotorrealistas de cortes, barba y looks",rTryMe:"Verme así"},
+pt:{tapHint:"Toque numa imagem para ver os detalhes",autoR:"✨ Criar já as pré-visualizações fotorrealistas de cortes, barba e visuais",rTryMe:"Ver-me assim"},
+zh:{tapHint:"点击图片查看详情",autoR:"✨ 立即生成发型、胡须和穿搭的写实效果图",rTryMe:"看看我这样"}};
+for(const k in L11)Object.assign(L[k],L11[k]);
+const L12={
+it:{privGem:"Le foto vengono inviate a Google Gemini per l'analisi e, se scegli i rendering, a Cloudflare per creare le anteprime. Con i piani gratuiti Google può usarle per migliorare i propri servizi. Sul dispositivo resta solo il report. I consigli sono indicativi."},
+en:{privGem:"Photos are sent to Google Gemini for the analysis and, if you choose renderings, to Cloudflare to create the previews. On free plans Google may use them to improve its services. Only the report stays on your device. Advice is indicative."},
+fr:{privGem:"Les photos sont envoyées à Google Gemini pour l'analyse et, si vous choisissez les rendus, à Cloudflare pour créer les aperçus. Avec les offres gratuites, Google peut les utiliser pour améliorer ses services. Seul le rapport reste sur l'appareil. Conseils indicatifs."},
+es:{privGem:"Las fotos se envían a Google Gemini para el análisis y, si eliges los renders, a Cloudflare para crear las vistas previas. En los planes gratuitos Google puede usarlas para mejorar sus servicios. En el dispositivo solo queda el informe. Los consejos son orientativos."},
+pt:{privGem:"As fotos são enviadas ao Google Gemini para a análise e, se escolher os renders, à Cloudflare para criar as pré-visualizações. Nos planos gratuitos a Google pode usá-las para melhorar os seus serviços. No dispositivo fica só o relatório. Conselhos indicativos."},
+zh:{privGem:"照片会发送到 Google Gemini 进行分析；如选择生成效果图，也会发送到 Cloudflare。在免费方案下，Google 可能会用这些照片改进其服务。设备上只保留报告。建议仅供参考。"}};
+for(const k in L12)Object.assign(L[k],L12[k]);
+const L13={
+it:{gemTry:"Prova in Gemini (gratis)",gemCopied:"Istruzioni copiate: in Gemini allega la tua foto e incolla il testo."},
+en:{gemTry:"Try in Gemini (free)",gemCopied:"Instructions copied: in Gemini attach your photo and paste the text."},
+fr:{gemTry:"Essayer dans Gemini (gratuit)",gemCopied:"Instructions copiées : dans Gemini, joignez votre photo et collez le texte."},
+es:{gemTry:"Probar en Gemini (gratis)",gemCopied:"Instrucciones copiadas: en Gemini adjunta tu foto y pega el texto."},
+pt:{gemTry:"Experimentar no Gemini (grátis)",gemCopied:"Instruções copiadas: no Gemini anexe a sua foto e cole o texto."},
+zh:{gemTry:"在 Gemini 中试试（免费）",gemCopied:"已复制说明：在 Gemini 中附上你的照片并粘贴文字。"}};
+for(const k in L13)Object.assign(L[k],L13[k]);
+
+
+
+
+
+
+
+
+
+
+Object.entries({it:'Copia',en:'Copy',fr:'Copier',es:'Copiar',pt:'Copiar',zh:'复制'}).forEach(([k,v])=>L[k].copy=v);
+
+const G='https://www.google.com/search?tbm=shop&q=';
+const MK={IT:['Italia',[['Vinted','https://www.vinted.it/catalog?search_text=',1],['Zalando','https://www.zalando.it/catalogo/?q=',1],['Amazon','https://www.amazon.it/s?k='],['Google Shopping',G]]],
+FR:['France',[['Vinted','https://www.vinted.fr/catalog?search_text=',1],['Zalando','https://www.zalando.fr/catalogue/?q=',1],['Amazon','https://www.amazon.fr/s?k='],['Google Shopping',G]]],
+ES:['España',[['Vinted','https://www.vinted.es/catalog?search_text=',1],['Zalando','https://www.zalando.es/catalogo/?q=',1],['Amazon','https://www.amazon.es/s?k='],['Google Shopping',G]]],
+PT:['Portugal',[['Vinted','https://www.vinted.pt/catalog?search_text=',1],['Amazon','https://www.amazon.es/s?k='],['Google Shopping',G]]],
+UK:['United Kingdom',[['Vinted','https://www.vinted.co.uk/catalog?search_text=',1],['Zalando','https://www.zalando.co.uk/catalogue/?q=',1],['Amazon','https://www.amazon.co.uk/s?k='],['eBay','https://www.ebay.co.uk/sch/i.html?_nkw='],['Google Shopping',G]]],
+US:['United States',[['Amazon','https://www.amazon.com/s?k='],['eBay','https://www.ebay.com/sch/i.html?_nkw='],['Google Shopping',G]]],
+CN:['中国',[['淘宝','https://s.taobao.com/search?q='],['京东','https://search.jd.com/Search?keyword=']]]};
+const STARS={m:{cA:['Ryan Gosling','Idris Elba','Timothée Chalamet','Pedro Pascal','Brad Pitt'],cS:['Harry Styles','Damiano David','The Weeknd','Bad Bunny','Ed Sheeran'],cF:['David Beckham','Cristiano Ronaldo','Paolo Maldini','Jude Bellingham','Kylian Mbappé'],cC:['James Bond','Tommy Shelby','Danny Ocean','Don Draper','Neo (Matrix)']},
+f:{cA:['Zendaya','Margot Robbie','Monica Bellucci','Anya Taylor-Joy','Penélope Cruz'],cS:['Dua Lipa','Beyoncé','Rosalía','Taylor Swift','Elodie'],cF:['Alexia Putellas','Aitana Bonmatí','Alex Morgan','Sara Gama','Megan Rapinoe'],cC:['Holly Golightly','Carrie Bradshaw','Mia Wallace','Miranda Priestly','Daenerys Targaryen']}};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const arr=v=>Array.isArray(v)?v:[];
+let lang='it';try{lang=localStorage.getItem('specchio_lang')||''}catch(e){}
+if(!L[lang]){const n=(navigator.language||'it').slice(0,2);lang=L[n]?n:'en'}
+const t=k=>(L[lang][k]??L.en[k]??k);
+const sex=()=>document.querySelector('input[name=sex]:checked').value;
+const SHOTS=[{k:'front',p:'<ellipse cx="50" cy="52" rx="28" ry="36"/><path d="M22 44c4-22 52-22 56 0"/>'},{k:'left',p:'<path d="M62 18c-26 0-36 18-34 36 1 10-8 14-6 18 2 3 8 2 8 6 0 6 4 12 14 12 14 0 26-14 26-36S78 18 62 18z"/>'},{k:'right',p:'<path d="M38 18c26 0 36 18 34 36-1 10 8 14 6 18-2 3-8 2-8 6 0 6-4 12-14 12-14 0-26-14-26-36S22 18 38 18z"/>'}];
+const CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const GAL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/></svg>';
+const imgs={},urls={};let bodyImg=null,report=null,chatHist=[],sample=null,busy=false;
+
+function drawShots(){$('#shots').innerHTML=SHOTS.map(s=>`<div class="shot${imgs[s.k]?' ok':''}" id="s-${s.k}"><div class="frame"><svg viewBox="0 0 100 110" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">${s.p}</svg>${esc(t(s.k))}<small>${esc(t(s.k+'h'))}</small>${urls[s.k]?`<img alt="" src="${urls[s.k]}">`:''}</div><div class="pick"><label class="cam">${CAM}${esc(t('shoot'))}<input type="file" accept="image/*" capture="user" data-k="${s.k}"></label><label>${GAL}${esc(t('pick'))}<input type="file" accept="image/*" data-k="${s.k}"></label></div></div>`).join('')}
+function applyLang(){document.documentElement.lang=lang==='zh'?'zh-CN':lang;$('#lang').value=lang;
+ document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));document.querySelectorAll('[data-p]').forEach(e=>e.placeholder=t(e.dataset.p));
+ drawShots();canRun();if(report&&$('#setup').hidden&&$('#progress').hidden)show()}
+$('#lang').addEventListener('change',e=>{lang=e.target.value;try{localStorage.setItem('specchio_lang',lang)}catch(x){}applyLang()});
+
+function toast(s,ms){const e=$('#toast');e.textContent=s;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),ms||1800)}
+function shrink(file,max=1200){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const r=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('img')),'image/jpeg',.88)};im.onerror=()=>rej(new Error('JPG / PNG'));im.src=u})}
+function canRun(){const n=SHOTS.filter(s=>imgs[s.k]).length;$('#runBtn').disabled=!(n===3&&sample)||busy;$('#runHint').textContent=!sample?t(window._noAI?(window.claude?'unav':'offHint'):'conn'):n<3?t('count').replace('{n}',n):t('ready')}
+$('#shots').addEventListener('change',async e=>{const inp=e.target;if(!inp.files||!inp.files[0])return;const k=inp.dataset.k;try{const b=await shrink(inp.files[0]);imgs[k]=b;if(urls[k])URL.revokeObjectURL(urls[k]);urls[k]=URL.createObjectURL(b);drawShots()}catch(x){toast(x.message)}canRun()});
+$('#bodyPic').addEventListener('change',async e=>{const f=e.target.files[0];bodyImg=f?await shrink(f).catch(()=>null):null});
+
+const M=()=>sex()==='m';
+const ROLE=(noImg)=>`You are a top personal image consultant with 20+ years of experience in face analysis (visagisme), ${M()?"men's barbering and grooming":"women's hairdressing, make-up and colour analysis"}, and personal styling. Act as the client's own consultant: make the decisions yourself, recommend specific named styles, and always explain WHY in relation to this person's features. No generic answers, no flattery: objective, honest, professional and respectful. If something does not suit the client, say so clearly. Never invent: if a feature cannot be judged from the photos, say so. ${noImg?'No photos in this request: rely on the analysis provided.':`Attached images, in order: front photo, left profile, right profile${bodyImg?', full-length photo':''}.`}
+Client: ${M()?'male':'female'} image; age ${$('#age').value||'not given'}; morning grooming time ${$('#time').selectedOptions[0].text}; work/setting ${$('#job').value||'not given'}; budget ${$('#budget').selectedOptions[0].text}; goal: ${$('#goal').value||'not given'}.
+Write ALL text values in ${t('lang')}. JSON keys stay exactly as given.`;
+const P1=`PHASE 1 — FACE ANALYSIS. First check photo quality. Then analyse in depth: face shape, symmetry, proportions, facial thirds, forehead, cheekbones, jaw, chin, nose, eyes, hairline, recession, hair density, type, thickness, volume, growth direction, cowlicks, ears, neck, ${M()?'current beard and its effect':'brows and complexion'}, skin undertone and contrast level. Format: {"quality":{"ok":true,"note":""},"summary":"3-4 sentences: what the current image conveys","traits":[{"trait":"","assessment":"","certainty":"high|medium|unclear"}],"face_shape":"oval|round|square|rectangle|heart|diamond|triangle","hair_texture":"straight|wavy|curly|coily","apparent_age":"","conveys":[{"label":"${M()?'Masculinity':'Femininity'}","value":""},{"label":"Elegance","value":""}],"strengths":[""],"enhance":[""],"downplay":[""]}`;
+const P2=a=>`Face analysis: ${JSON.stringify(a)}\nPHASE 2 — define the ideal cut: top length, side length, type of gradient, taper yes/no, fade yes/no, texture, fringe, styling direction, volume, natural or polished finish — with WHY for each. PHASE 3 — rank the 5 best named cuts. PHASE 4 — cuts to avoid, tied to features. Format: {"ideal":[{"param":"","choice":"","why":""}],"ranking":[{"score":9,"name":"","style_key":"closest of: ${(M()?CUTK_M:CUTK_F).join('|')}","why":"","conveys":"","improves":"","upkeep":"low|medium|high","frequency":"","tech_card":"precise technical instructions for the ${M()?'barber':'hairdresser'} (lengths in cm, clipper guards, technique)"}],"avoid":[{"cut":"","reason":""}]}`;
+const P3=a=>`Face analysis: ${JSON.stringify(a)}\nPHASE 5 — ${M()?'BEARD: should he wear one, rank the 3 best named beard styles for this face, ideal length, line-up, neckline, cheek line, moustache, how to strengthen the jaw, current mistakes':'BROWS & MAKE-UP: ideal brow shape, rank 3 named make-up looks for this face, contouring, lips, current mistakes'}. Also HAIR COLOUR: the best shades for this undertone (or how to handle grey), with hex swatches, and shades to avoid. And a quick daily STYLING and SKINCARE ROUTINE matching the grooming time: styling products for this hair type${M()?' and beard care':''}, plus creams suited to the skin visible in the photos (cleanser, moisturiser, SPF, eye area; say if skin cannot be judged). For each product give a short shop search query in the client's language (generic product type and key feature, no invented brands or URLs). Format: {"face_care":{"verdict":"","styles":[{"name":"","score":9,"why":""${M()?`,"style_key":"closest of: ${BEARDK.join('|')}"`:''}}],"items":[{"area":"","advice":""}],"mistakes":[""]},"hair_color":{"verdict":"","options":[{"name":"","hex":"#000000","why":""}],"avoid":[""]},"routine":{"steps":[""],"products":[{"type":"","why":"","category":"grooming|skincare","query":""}]}}`;
+const P4=a=>`Face analysis: ${JSON.stringify(a)}\nPHASE 6 — STYLE: rank the 3 style identities that suit this person (e.g. smart casual, minimal, classic tailoring…) with why; colour palette for the undertone and contrast (state uncertainty), colours to avoid, fit for the build${bodyImg?' (see full-length photo)':' (build not visible: say so and stay general)'}, collars/necklines, 2-3 glasses shapes for the face, accessories, key pieces, 4 outfits by occasion matched to work and budget, a SHOPPING list of 8-12 concrete items to build this style (colours from the palette, matched to budget; for each a short shop search query in the client's language, e.g. "${M()?'oxford shirt light blue slim men':'wide-leg trousers camel women'}" translated, no invented URLs), and how to look more attractive, ${M()?'masculine':'confident'}, elegant, polished, modern and premium. Format: {"archetypes":[{"name":"","score":9,"why":""}],"undertone":"","palette":[{"name":"","hex":"#000000"}],"avoid_colors":[""],"fit":"","necklines":"","glasses":[{"shape":"","shape_key":"closest of: ${GLK.join('|')}","why":""}],"accessories":"","key_pieces":[""],"outfits":[{"occasion":"","look":"","colors":["#top hex","#bottom hex","#shoes hex"]}],"shopping":[{"category":"clothing|shoes|accessories","item":"","why":"","query":"","fits":"top|bottom|shoe|none"}],"image_tips":[{"goal":"","tips":[""]}]}`;
+const P5=r=>`Full analysis already done: ${JSON.stringify(r).slice(0,16000)}\nNow, as the client's personal consultant, choose ONE complete signature look and commit to it. Format: {"headline":"one confident sentence","look":[{"key":"cut","label":"Haircut","value":"","ref":"style_key of the chosen cut"},{"key":"${M()?'beard':'makeup'}","label":"${M()?'Beard':'Brows & make-up'}","value":"","ref":"${M()?'beard style_key':''}"},{"key":"hair_color","label":"Hair colour","value":"","ref":"#hex"},{"key":"style","label":"Style","value":""},{"key":"colors","label":"Colours","value":"","ref":"#hex main colour"},{"key":"glasses","label":"Glasses","value":""}],"why":"3-4 sentences linking the look to the face","plan":[{"when":"This week","action":"max 10 words"}],"opening":"a short warm question to open the follow-up conversation"} (labels translated too).`;
+
+async function ask(p,withImg=true){const o={modelTier:'complex'};if(withImg){o.images=[imgs.front,imgs.left,imgs.right];if(bodyImg)o.images.push(bodyImg)}return sample.json(ROLE(!withImg)+'\n\n'+p+'\n\nBe concise: every text value is a short phrase (max ~15 words), except fields named why, look, how, script and summary (max ~35 words). Reply with valid JSON only.',o)}
+const setStep=(i,s)=>{const li=$('#steps').children[i];if(li)li.className=s};
+async function run(){busy=true;canRun();$('#setup').hidden=true;$('#progress').hidden=false;$('#errBox').innerHTML='';
+ $('#steps').innerHTML=['s1','s2',M()?'s3m':'s3f','s4','s5'].map(k=>`<li><span class="dot"></span>${esc(t(k))}</li>`).join('');scrollTo(0,0);
+ try{setStep(0,'run');const a=await ask(P1);setStep(0,'done');[1,2,3].forEach(i=>setStep(i,'run'));
+  const done=i=>r=>(setStep(i,'done'),r);
+  const [b,c,d]=await Promise.all([ask(P2(a)).then(done(1)),ask(P3(a)).then(done(2)),ask(P4(a)).then(done(3))]);
+  setStep(4,'run');const v=await ask(P5({a,b,c,d}),false);setStep(4,'done');
+  report={sex:sex(),lang,date:new Date().toLocaleDateString(lang==='zh'?'zh-CN':lang),a,b,c,d,v};chatHist=[];
+  save();
+  show();if(renderOn&&$('#autoR').checked){try{localStorage.setItem('visago_consent','1')}catch(e){}startAuto()}
+ }catch(e){const box=$('#errBox');box.innerHTML=`<div class="err"><b>${esc(t('stop'))}</b> <span></span><div class="go"><button id="retry">${esc(t('retry'))}</button><button class="ghost" id="back">${esc(t('back'))}</button></div></div>`;box.querySelector('span').textContent=e&&e.code==='rate_limited'?t('rate'):e&&e.code==='not_granted'?t('nogrant'):(e&&e.message)||'';$('#retry').onclick=run;$('#back').onclick=()=>{$('#progress').hidden=true;$('#setup').hidden=false}}
+ busy=false;canRun()}
+$('#runBtn').addEventListener('click',run);
+
+const kv=rows=>`<dl class="kv">${rows.join('')}</dl>`;
+const row=(k,v,w)=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}${w?`<span class="why">${esc(w)}</span>`:''}</dd></div>`;
+const chips=(k,xs)=>arr(xs).length?`<h4>${esc(t(k))}</h4><div class="chips">${arr(xs).map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:'';
+const hex=v=>/^#[0-9a-f]{3,8}$/i.test(v||'')?v:'#999';
+const sw=xs=>`<div class="pal">${arr(xs).map(p=>`<div class="sw"><i style="background:${hex(p.hex)}"></i>${esc(p.name)}</div>`).join('')}</div>`;
+const mini=xs=>`<div class="mini">${arr(xs).map(x=>`<div><span class="score">${esc(x.score)}</span><div><b>${esc(x.name||x.shape)}</b><span class="why">${esc(x.why)}</span></div></div>`).join('')}</div>`;
+const sec=(n,k,body)=>`<article class="phase"><h3><b>${n}</b>${esc(t(k))}</h3>${body}</article>`;
+function simPrompt(c){return `Hyper-realistic professional FRONT photograph of the SAME person as in the attached photo. Keep identity, face, features, skin tone, eyes, nose, lips, jaw, expression and age exactly the same. Change ONLY the haircut and styling to: "${c.name}". Technical details: ${c.tech_card||''}. ${report.sex==='m'?'Beard only if it clearly improves the look. ':''}Must look like a real photo taken right after leaving a professional ${report.sex==='m'?'barbershop':'salon'}: natural light, no illustration, no render, no artistic style.`}
+/* ---------- illustrations ---------- */
+const CUTK_M=['buzz','crew','crop','quiff','pompadour','side_part','slick_back','curtains','textured_long','curly_top','mullet','man_bun','long'];
+const CUTK_F=['pixie','bob','bangs_bob','lob','long_layers','curtain_bangs','shag','curly','long_straight'];
+const BEARDK=['clean','stubble','short_boxed','full','ducktail','goatee','van_dyke','mustache'];
+const FACEK=['oval','round','square','rectangle','heart','diamond','triangle'];
+const GLK=['round','rectangle','square','aviator','browline','cat_eye','oval','geometric'];
+const LONGB='M26,132 C16,90 20,30 60,24 C100,30 104,90 94,132 L84,132 C86,90 84,60 76,50 C68,44 52,44 44,50 C36,60 34,90 36,132Z';
+const MIDF='M36,58 C40,40 50,32 60,32 C70,32 80,40 84,58 C76,48 68,44 60,42 C52,44 44,48 36,58Z';
+const CURTF='M31,70 C27,36 42,22 60,22 C78,22 93,36 89,70 C87,62 82,55 76,52 C69,49 63,44 60,38 C57,44 51,49 44,52 C38,55 33,62 31,70Z';
+const HAIR={buzz:{f:'M33,64 C31,42 44,32 60,32 C76,32 89,42 87,64 C84,54 76,48 60,48 C44,48 36,54 33,64Z',o:.5},
+ crew:{f:'M32,64 C29,38 42,26 60,26 C78,26 91,38 88,64 C86,54 80,48 72,47 L48,47 C40,48 34,54 32,64Z'},
+ crop:{f:'M32,64 C29,36 42,24 60,24 C78,24 91,36 88,64 C87,58 85,55 82,54 L82,57 L74,55 L66,58 L58,55 L50,58 L42,55 L38,57 L38,54 C35,55 33,58 32,64Z'},
+ quiff:{f:'M33,64 C29,40 40,30 50,28 C54,16 72,12 82,20 C90,28 90,44 87,64 C85,54 78,48 66,46 C52,45 39,51 33,64Z'},
+ pompadour:{f:'M32,64 C27,40 34,20 56,14 C78,8 96,22 90,42 C89,50 88,58 87,64 C84,53 76,47 60,46 C46,46 37,52 32,64Z'},
+ side_part:{f:'M32,64 C29,36 44,24 62,24 C80,24 91,36 88,62 C86,52 78,46 66,44 C56,43 44,46 36,52 C34,56 33,60 32,64Z',line:'M45,27 C44,34 44,40 45,45'},
+ slick_back:{f:'M32,64 C29,36 42,25 60,25 C78,25 91,36 88,64 C86,54 80,46 60,45 C40,46 34,54 32,64Z',line:'M44,44 C46,34 52,29 60,28 M60,45 C60,36 62,30 68,28 M76,46 C76,38 74,32 70,29'},
+ curtains:{f:CURTF},
+ textured_long:{f:'M31,68 C26,34 42,18 62,20 C82,20 95,36 89,68 C86,60 82,58 78,58 L72,52 L66,58 L60,50 L54,58 L48,52 L42,58 C38,58 34,62 31,68Z'},
+ curly_top:{f:'M33,64 C30,52 31,44 34,40 C32,32 40,26 46,28 C48,20 58,18 62,22 C68,16 78,20 78,26 C86,26 90,34 87,40 C90,46 89,56 87,64 C84,56 78,52 72,52 C68,48 52,48 48,52 C42,52 36,56 33,64Z'},
+ mullet:{b:'M30,62 C27,84 30,102 38,112 L46,110 C41,98 39,84 39,70Z M90,62 C93,84 90,102 82,112 L74,110 C79,98 81,84 81,70Z',f:'M32,64 C29,36 42,24 60,24 C78,24 91,36 88,64 C87,58 85,55 82,54 L82,57 L74,55 L66,58 L58,55 L50,58 L42,55 L38,57 L38,54 C35,55 33,58 32,64Z'},
+ man_bun:{f:'M32,64 C29,36 42,25 60,25 C78,25 91,36 88,64 C86,54 80,46 60,45 C40,46 34,54 32,64Z',bun:1},
+ long:{b:'M28,112 C18,80 22,28 60,24 C98,28 102,80 92,112 L84,112 C86,84 84,60 76,50 C68,44 52,44 44,50 C36,60 34,84 36,112Z',f:MIDF},
+ pixie:{f:'M32,66 C28,34 44,22 62,22 C82,22 92,36 88,60 C84,52 76,50 68,52 C58,54 46,58 38,62 C36,60 34,62 32,66Z'},
+ bob:{b:'M26,98 C20,44 38,22 60,22 C82,22 100,44 94,98 L84,98 C86,70 82,54 72,48 C62,44 52,44 46,48 C38,54 34,70 36,98Z',f:MIDF},
+ bangs_bob:{b:'M26,98 C20,44 38,22 60,22 C82,22 100,44 94,98 L84,98 C86,70 82,54 72,48 C62,44 52,44 46,48 C38,54 34,70 36,98Z',f:'M33,60 C33,36 46,27 60,27 C74,27 87,36 87,60 L87,62 L33,62Z'},
+ lob:{b:'M26,114 C18,50 36,22 60,22 C84,22 102,50 94,114 L84,114 C86,74 82,54 72,48 C62,44 52,44 46,48 C38,54 34,74 36,114Z',f:MIDF},
+ long_layers:{b:LONGB,f:'M34,62 C36,40 48,30 62,30 C76,32 86,42 86,62 C80,52 72,48 64,46 C54,46 42,52 34,62Z'},
+ curtain_bangs:{b:LONGB,f:CURTF},
+ shag:{b:'M24,120 L30,112 L24,104 C16,70 22,28 60,24 C98,28 104,70 96,104 L90,112 L96,120 L84,120 C86,84 84,60 76,50 C68,44 52,44 44,50 C36,60 34,84 36,120Z',f:CURTF},
+ curly:{b:'M20,100 C8,80 12,50 24,38 C26,20 44,12 60,14 C76,12 94,20 96,38 C108,50 112,80 100,100 C96,108 88,110 84,104 C88,80 84,56 72,48 C62,44 52,44 46,48 C36,56 32,80 36,104 C32,110 24,108 20,100Z',f:'M34,60 C34,44 44,34 56,34 C62,30 72,32 76,38 C84,42 86,52 86,60 C80,52 72,50 64,50 C54,50 42,52 34,60Z'},
+ long_straight:{b:LONGB,f:MIDF}};
+const MUST='M50,90 C54,87 58,88 60,89 C62,88 66,87 70,90 C68,93 63,92 60,91 C57,92 52,93 50,90Z';
+const JAW='C84,86 80,88 74,88 C70,86 66,86 60,87 C54,86 50,86 46,88 C40,88 36,86 33,76Z';
+const BEARD={clean:[],stubble:[['M33,76 C34,100 46,107 60,107 C74,107 86,100 87,76 '+JAW,.28],[MUST,.3]],
+ short_boxed:[['M33,76 C34,100 46,107 60,107 C74,107 86,100 87,76 '+JAW,.9],[MUST,.95]],
+ full:[['M33,74 C32,104 44,118 60,118 C76,118 88,104 87,74 '+JAW.replace('33,76','33,74'),.95],[MUST,1]],
+ ducktail:[['M33,74 C32,104 48,126 60,129 C72,126 88,104 87,74 '+JAW.replace('33,76','33,74'),.95],[MUST,1]],
+ goatee:[['M50,98 C52,108 56,112 60,112 C64,112 68,108 70,98 C66,101 54,101 50,98Z',.95],[MUST,1]],
+ van_dyke:[['M53,99 C54,110 57,114 60,114 C63,114 66,110 67,99 C64,101 56,101 53,99Z',.95],['M47,91 C52,86 58,88 60,89 C62,88 68,86 73,91 C70,90 64,92 60,92 C56,92 50,90 47,91Z',1]],
+ mustache:[[MUST,1]]};
+function guessCut(n,f){n=String(n||'').toLowerCase().replace(/[\s-]+/g,'_');const L=f?CUTK_F:CUTK_M;const hit=L.find(k=>n.includes(k));if(hit)return hit;
+ const R=f?[[/bang|frang|fleq|刘海/,'bangs_bob'],[/curtain|tenda/,'curtain_bangs'],[/shag|wolf/,'shag'],[/curl|ricc|boucl|rizo|cachea|卷/,'curly'],[/pixie|court/,'pixie'],[/bob/,'bob'],[/long|lung|layer|scal/,'long_layers']]:
+ [[/buzz|rasat/,'buzz'],[/pomp/,'pompadour'],[/quiff|ciuff/,'quiff'],[/part|riga|raie|raya/,'side_part'],[/slick|indiet/,'slick_back'],[/curtain|tend|middle/,'curtains'],[/curl|ricc|boucl|rizo/,'curly_top'],[/mullet/,'mullet'],[/bun|chignon|codin/,'man_bun'],[/flow|long|lung/,'textured_long'],[/crew|ivy|militar/,'crew'],[/crop|fringe|frang|fade|taper|caesar/,'crop']];
+ for(const[r,k]of R)if(r.test(n))return k;return f?'lob':'crop'}
+function guessBeard(n){n=String(n||'').toLowerCase().replace(/[\s-]+/g,'_');const hit=BEARDK.find(k=>n.includes(k));if(hit)return hit;
+ for(const[r,k]of[[/glab|rasat|clean|imberbe|sans_barbe|afeit/,'clean'],[/stubble|incolt|3_?mm|barbe_de_3|corta_de_3/,'stubble'],[/duck|anatr|punta/,'ducktail'],[/goat|pizzet|bouc|perilla/,'goatee'],[/dyke/,'van_dyke'],[/baff|mustach|mous|bigot/,'mustache'],[/full|lunga|folta|longue|larga|cheia/,'full']])if(r.test(n))return k;return 'short_boxed'}
+function headSvgFront(cut,beard,col,big){const h=HAIR[cut]||HAIR.crop;col=hex(col)==='#999'?'#2d2622':col;
+ let s=`<svg viewBox="0 0 120 140" class="ill${big?' big':''}" aria-hidden="true"><path d="M18,140 C20,121 40,113 60,113 C80,113 100,121 102,140Z" fill="var(--blue)" opacity=".85"/>`;
+ if(h.b)s+=`<path d="${h.b}" fill="${col}"/>`;
+ s+=`<rect x="51" y="98" width="18" height="18" rx="6" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/><ellipse cx="33" cy="74" rx="4.5" ry="8" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/><ellipse cx="87" cy="74" rx="4.5" ry="8" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/><ellipse cx="60" cy="72" rx="27" ry="34" fill="var(--card)" stroke="var(--ink)" stroke-width="2.2"/>`;
+ arr(BEARD[beard]).forEach(([p,o])=>s+=`<path d="${p}" fill="${col}" opacity="${o}"/>`);
+ const dark=beard&&!['clean','stubble'].includes(beard);
+ s+=`<circle cx="49" cy="70" r="2.3" fill="var(--ink)"/><circle cx="71" cy="70" r="2.3" fill="var(--ink)"/><path d="M43,63 L54,62 M66,62 L77,63" stroke="${col}" stroke-width="2.6" stroke-linecap="round"/><path d="M60,72 L57,83 L61,84" fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round"/><path d="M53,96 Q60,99 67,96" fill="none" stroke="${dark?'var(--card)':'var(--ink)'}" stroke-width="2" stroke-linecap="round"/>`;
+ s+=`<path d="${h.f}" fill="${col}" opacity="${h.o||1}"/>`;if(h.line)s+=`<path d="${h.line}" fill="none" stroke="var(--card)" stroke-width="1.6" opacity=".7"/>`;if(h.bun)s+=`<circle cx="60" cy="20" r="9" fill="${col}"/>`;
+ return s+'</svg>'}
+const FACEP={oval:'<ellipse cx="30" cy="35" rx="19" ry="27"/>',round:'<ellipse cx="30" cy="36" rx="23" ry="24"/>',square:'<rect x="8" y="10" width="44" height="50" rx="9"/>',rectangle:'<rect x="11" y="4" width="38" height="62" rx="10"/>',
+ heart:'<path d="M8,20 C10,8 50,8 52,20 C52,40 40,58 30,64 C20,58 8,40 8,20Z"/>',diamond:'<path d="M30,4 C38,14 52,26 52,34 C52,46 40,60 30,66 C20,60 8,46 8,34 C8,26 22,14 30,4Z"/>',triangle:'<path d="M18,16 C20,6 40,6 42,16 C50,32 54,50 46,60 C40,66 20,66 14,60 C6,50 10,32 18,16Z"/>'};
+const faceSvg=(k,on)=>`<svg viewBox="0 0 60 70" class="fs${on?' on':''}" aria-hidden="true"><g fill="${on?'var(--red)':'none'}" fill-opacity="${on?.15:0}" stroke="${on?'var(--red)':'var(--mute)'}" stroke-width="${on?3:2}">${FACEP[k]}</g></svg>`;
+const GLP={round:'<circle cx="20" cy="15" r="11"/><circle cx="60" cy="15" r="11"/>',rectangle:'<rect x="5" y="8" width="29" height="14" rx="3"/><rect x="46" y="8" width="29" height="14" rx="3"/>',square:'<rect x="7" y="4" width="26" height="21" rx="4"/><rect x="47" y="4" width="26" height="21" rx="4"/>',
+ aviator:'<path d="M6,7 L34,7 C34,18 30,26 20,26 C10,26 6,18 6,7Z"/><path d="M46,7 L74,7 C74,18 70,26 60,26 C50,26 46,18 46,7Z"/><path d="M6,7 L74,7"/>',browline:'<rect x="6" y="7" width="27" height="17" rx="7"/><rect x="47" y="7" width="27" height="17" rx="7"/><path d="M6,8 L33,8 M47,8 L74,8" stroke-width="5"/>',
+ cat_eye:'<path d="M4,6 C14,6 28,8 34,10 C34,20 28,25 20,25 C10,25 6,18 4,6Z"/><path d="M76,6 C66,6 52,8 46,10 C46,20 52,25 60,25 C70,25 74,18 76,6Z"/>',oval:'<ellipse cx="20" cy="15" rx="14" ry="10"/><ellipse cx="60" cy="15" rx="14" ry="10"/>',geometric:'<path d="M12,5 L28,5 L35,15 L28,25 L12,25 L5,15Z"/><path d="M52,5 L68,5 L75,15 L68,25 L52,25 L45,15Z"/>'};
+const glassSvg=k=>`<svg viewBox="0 0 80 30" class="gl" aria-hidden="true"><g fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linejoin="round">${GLP[k]||GLP.rectangle}<path d="M34,13 Q40,9 46,13"/></g></svg>`;
+function guessGlass(n){n=String(n||'').toLowerCase();for(const[r,k]of[[/avia|goccia|pilot/,'aviator'],[/brow|clubm/,'browline'],[/cat|gatt|chat|gato/,'cat_eye'],[/round|tond|rond|redond|panto/,'round'],[/square|quadr|carr|cuadr/,'square'],[/oval/,'oval'],[/geo|hexa|esag/,'geometric']])if(r.test(n))return k;return 'rectangle'}
+function outfitSvg(cols,f){const [a,b,c]=[0,1,2].map(i=>hex(arr(cols)[i]));
+ return `<svg viewBox="0 0 70 130" class="of" aria-hidden="true"><circle cx="35" cy="13" r="9" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/><path d="M18,28 C22,24 28,23 35,23 C42,23 48,24 52,28 L60,62 L52,64 L49,46 L49,${f?70:72} L21,${f?70:72} L21,46 L18,64 L10,62Z" fill="${a}" stroke="var(--ink)" stroke-width="1.5" stroke-linejoin="round"/>
+ <path d="M21,${f?70:72} L49,${f?70:72} L${f?54:48},116 L${f?38:38},116 L35,88 L${f?32:32},116 L${f?16:22},116Z" fill="${b}" stroke="var(--ink)" stroke-width="1.5" stroke-linejoin="round"/><path d="M${f?14:19},116 L33,116 L33,123 L${f?12:16},123Z M37,116 L${f?56:51},116 L${f?58:54},123 L37,123Z" fill="${c}" stroke="var(--ink)" stroke-width="1.5"/></svg>`}
+const ring=(v,sz=54)=>{const n=Math.max(0,Math.min(10,parseFloat(v)||0)),C=2*Math.PI*22;return `<svg viewBox="0 0 54 54" width="${sz}" height="${sz}" class="ring" aria-label="${n}/10"><circle cx="27" cy="27" r="22" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="27" cy="27" r="22" fill="none" stroke="var(--red)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C*n/10} ${C}" transform="rotate(-90 27 27)"/><text x="27" y="32" text-anchor="middle" font-size="15" font-weight="800" fill="var(--ink)">${esc(n%1?n.toFixed(1):n)}</text></svg>`};
+const more=(txt)=>txt?`<details class="why2"><summary>${esc(t('whyQ'))}</summary><p>${esc(txt)}</p></details>`:'';
+const svgCache={},renders={},rPending=new Set();
+function picInner(key){const r=renders[key];if(r&&r.after)return `<img src="${r.after}" alt="">`;return (svgCache[key]||'')+(rPending.has(key)||rQueue.has(key)?'<span class="shim">✨</span>':'')}
+const pic=(key,svg)=>{svgCache[key]=svg;return `<div class="pimg">${picInner(key)}</div>`};
+function markPic(key){document.querySelectorAll(`[data-d="${key}"] .pimg`).forEach(el=>el.innerHTML=picInner(key))}
+function ctx(){const r=report,m=r.sex!=='f',f=!m,v=r.v||{},b=r.b||{},c=r.c||{},fc=c.face_care||{},hc=c.hair_color||{};const lk=k=>arr(v.look).find(x=>x.key===k);const top=arr(b.ranking)[0]||{};
+ const hcol=(lk('hair_color')&&/^#/.test(lk('hair_color').ref||'')?lk('hair_color').ref:(arr(hc.options)[0]||{}).hex)||'#2d2622';
+ const cutK=(lk('cut')&&(f?CUTK_F:CUTK_M).includes(lk('cut').ref))?lk('cut').ref:(HAIR[top.style_key]?top.style_key:guessCut(top.name,f));
+ const bs=arr(fc.styles)[0]||{};const beardK=m?((lk('beard')&&BEARD[lk('beard').ref])?lk('beard').ref:(BEARD[bs.style_key]?bs.style_key:guessBeard(bs.name||fc.verdict))):'clean';
+ return {m,f,hcol,cutK,beardK}}
+const card=(key,svg,name,score,extra='',cls='')=>`<button type="button" class="pic ${cls}" data-d="${key}">${pic(key,svg)}${extra}<span class="cap">${score!=null&&score!==''?ring(score,40):''}<b>${esc(name)}</b></span></button>`;
+function show(){const {a={},b={},c={},d={},v={}}=report,q=a.quality||{},fc=c.face_care||{},hc=c.hair_color||{},ro=c.routine||{};const {m,f,hcol,cutK,beardK}=ctx();
+ const ICO={cut:'✂',beard:'◐',style:'◆',glasses:'◎',makeup:'✦'};
+ let h=`<p class="tap">👆 ${esc(t('tapHint'))}</p>`;
+ h+=`<article class="verdict hero"><button type="button" class="pic heroimg" data-d="full:0">${pic('full:0',headSvgFront(cutK,beardK,hcol,1))}</button><div><h3>${esc(t('verdict'))}</h3><p class="hl">${esc(v.headline)}</p>
+ <div class="icons">${arr(v.look).map(x=>x.key==='hair_color'||x.key==='colors'?`<i class="dotc" title="${esc(x.label)}: ${esc(x.value)}" style="background:${hex(x.ref)}"></i>`:`<span class="ic" title="${esc(x.label)}: ${esc(x.value)}">${ICO[x.key]||'•'}</span>`).join('')}</div></div></article>`;
+ if(q.ok===false)h+=`<div class="phase qual" style="border-color:var(--red)"><b>⚠ ${esc(t('qual'))}</b> ${esc(q.note)}</div>`;
+ const fk=FACEK.includes(a.face_shape)?a.face_shape:'';
+ h+=sec(1,'sec1',`<div class="facerow">${fk?`<div class="faces">${FACEK.map(k=>`<div class="${k===fk?'on':''}">${faceSvg(k,k===fk)}<small>${esc(t('fs_'+k))}</small></div>`).join('')}</div>`:''}${a.apparent_age?`<div class="age"><small>${esc(t('ageAp'))}</small><b>${esc(a.apparent_age)}</b></div>`:''}</div>
+ <details class="why2"><summary>${esc(t('details'))}</summary>${a.summary?`<p>${esc(a.summary)}</p>`:''}<div class="tri"><div><h4>＋ ${esc(t('strengths'))}</h4>${chipL(a.strengths,'g')}</div><div><h4>↑ ${esc(t('enhance'))}</h4>${chipL(a.enhance,'b')}</div><div><h4>↓ ${esc(t('downplay'))}</h4>${chipL(a.downplay,'r')}</div></div>${kv(arr(a.conveys).map(x=>row(x.label,x.value)).concat(arr(a.traits).map(x=>row(x.trait,x.assessment))))}</details>`);
+ h+=sec(2,'sec3',`<div class="rail">${arr(b.ranking).map((x,i)=>card('cut:'+i,headSvgFront(HAIR[x.style_key]?x.style_key:guessCut(x.name,f),beardK,hcol),x.name,x.score,`<span class="rk">#${i+1}</span>`)).join('')}</div>
+ ${arr(b.avoid).length?`<h4>✕ ${esc(t('sec4'))}</h4><div class="rail">${arr(b.avoid).map((x,i)=>card('avoid:'+i,headSvgFront(guessCut(x.cut,f),beardK,hcol),x.cut,null,'<span class="x">✕</span>','sm no')).join('')}</div>`:''}
+ <details class="why2"><summary>${esc(t('sec2'))}</summary>${kv(arr(b.ideal).map(x=>row(x.param,x.choice,x.why)))}</details>`);
+ h+=sec(3,m?'sec5m':'sec5f',`${arr(fc.styles).length?`<div class="rail">${arr(fc.styles).map((x,i)=>card('beard:'+i,m?headSvgFront(cutK,BEARD[x.style_key]?x.style_key:guessBeard(x.name),hcol):`<span class="big-ic">✦</span>`,x.name,x.score)).join('')}</div>`:''}
+ <details class="why2"><summary>${esc(t('details'))}</summary>${fc.verdict?`<p><b>${esc(fc.verdict)}</b></p>`:''}${kv(arr(fc.items).map(x=>row(x.area,x.advice)))}${arr(fc.mistakes).length?`<h4>✕ ${esc(t('mistakes'))}</h4>${chipL(fc.mistakes,'r')}`:''}</details>`);
+ h+=sec(4,'sec6',`<div class="rail">${arr(hc.options).map((o,i)=>card('color:'+i,headSvgFront(cutK,beardK,o.hex),o.name,null,`<i class="swdot" style="background:${hex(o.hex)}"></i>`,'sm')).join('')}</div>
+ <details class="why2"><summary>${esc(t('routine'))}</summary>${arr(ro.steps).length?`<div class="plan lite">${arr(ro.steps).map((x,i)=>`<div><span>${i+1}</span><p>${esc(x)}</p></div>`).join('')}</div>`:''}${arr(ro.products).length?`<h4>${esc(t('products'))}</h4>${chipL(arr(ro.products).map(p=>p.type),'')}`:''}${arr(hc.avoid).length?`<h4>✕ ${esc(t('avoid'))}</h4>${chipL(hc.avoid,'r')}`:''}</details>`);
+ h+=sec(5,'sec7',`${sw(d.palette)}${arr(d.outfits).length?`<div class="rail">${arr(d.outfits).map((o,i)=>card('fit:'+i,outfitSvg(o.colors,f),o.occasion,null)).join('')}</div>`:''}
+ ${arr(d.archetypes).length?`<div class="rail">${arr(d.archetypes).map((x,i)=>card('arch:'+i,`<span class="big-ic">◆</span>`,x.name,x.score,'','sm')).join('')}</div>`:''}
+ ${arr(d.glasses).length?`<h4>${esc(t('glasses'))}</h4><div class="rail">${arr(d.glasses).map((g,i)=>card('glass:'+i,glassSvg(GLK.includes(g.shape_key)?g.shape_key:guessGlass(g.shape)),g.shape,null,'','sm')).join('')}</div>`:''}
+ <details class="why2"><summary>${esc(t('details'))}</summary>${d.undertone?`<p><b>${esc(t('undertone'))}:</b> ${esc(d.undertone)}</p>`:''}${arr(d.avoid_colors).length?`<h4>✕ ${esc(t('avColors'))}</h4>${chipL(d.avoid_colors,'r')}`:''}${chips('keyp',d.key_pieces)}${kv([['fit',d.fit],['neck',d.necklines],['acc',d.accessories]].filter(r=>r[1]).map(r=>row(t(r[0]),r[1])))}${arr(d.image_tips).map(x=>`<h4>${esc(x.goal)}</h4>${ul(x.tips)}`).join('')}</details>`);
+ h+=`<div class="go"><button class="ghost" id="copyAll">${esc(t('copyAll'))}</button></div>`;
+ $('#report').innerHTML=h;$('#setup').hidden=true;$('#progress').hidden=true;$('#resetBtn').hidden=false;$('#tabs').hidden=false;view(curView);renderStar();renderShop();renderInsta();renderShare();renderGuide();
+ if(!chatHist.length&&v.opening)chatHist.push({role:'assistant',content:v.opening});
+ renderChat();$('#sugg').innerHTML=['q1','q2','q3','q4'].map(k=>`<button type="button">${esc(t(k))}</button>`).join('');}
+const chipL=(xs,c)=>arr(xs).length?`<div class="chips ${c}">${arr(xs).map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:'';
+/* ---------- detail sheet ---------- */
+function bigPic(key){const r=renders[key];if(r&&r.after)return `<div class="ba" id="ba"><img src="${r.before}" alt="${esc(t('rBefore'))}"><img class="aft" src="${r.after}" alt="${esc(t('rAfter'))}"><div class="bar"></div><span class="lb l1">${esc(t('rBefore'))}</span><span class="lb l2">${esc(t('rAfter'))}</span><input type="range" min="0" max="100" value="50" aria-label="${esc(t('rBefore'))} / ${esc(t('rAfter'))}"></div>`;
+ return `<div class="dimg">${svgCache[key]||''}${rPending.has(key)?'<span class="shim">✨</span>':''}</div>`}
+function openDetail(key){const [k,si]=key.split(':'),i=+si,{a={},b={},c={},d={},v={}}=report,fc=c.face_care||{},hc=c.hair_color||{};let title='',score=null,body='',acts='';
+ const canR=renderOn&&['cut','beard','color','fit','full'].includes(k);
+ if(k==='full'){title=v.headline;body=`<div class="lk">${arr(v.look).map(x=>`<div><small>${esc(x.label)}</small><b>${esc(x.value)}</b></div>`).join('')}</div>${v.why?`<p>${esc(v.why)}</p>`:''}${arr(v.plan).length?`<h4>${esc(t('plan'))}</h4><div class="plan lite">${arr(v.plan).map((p,j)=>`<div><span>${j+1}</span><p><b>${esc(p.when)}</b> ${esc(p.action)}</p></div>`).join('')}</div>`:''}`}
+ if(k==='cut'){const x=arr(b.ranking)[i]||{};title=x.name;score=x.score;body=`<p class="meta">✂ ${esc(x.frequency)} · ${esc(t('upkeep'))} ${esc(x.upkeep)}</p>${kv([[t('improves'),x.improves],[t('why'),x.why],[t('conveys'),x.conveys]].filter(r=>r[1]).map(r=>row(r[0],r[1])))}`;
+  acts=`<button class="ghost" data-c="tech" data-i="${i}">${esc(t('cBarb'))}</button><button class="ghost" data-go="guide" data-i="${i}">${esc(t('tabG'))}</button>${renderOn?'':`<button class="ghost" data-c="sim" data-i="${i}">${esc(t('cSim'))}</button>`}`}
+ if(k==='avoid'){const x=arr(b.avoid)[i]||{};title=x.cut;body=`<p>${esc(x.reason)}</p>`}
+ if(k==='beard'){const x=arr(fc.styles)[i]||{};title=x.name;score=x.score;body=x.why?`<p>${esc(x.why)}</p>`:''}
+ if(k==='color'){const x=arr(hc.options)[i]||{};title=x.name;body=`<div class="swbig" style="background:${hex(x.hex)}"></div>${x.why?`<p>${esc(x.why)}</p>`:''}`}
+ if(k==='fit'){const x=arr(d.outfits)[i]||{};title=x.occasion;body=`<p>${esc(x.look)}</p><div class="pal">${arr(x.colors).map(cc=>`<div class="sw"><i style="background:${hex(cc)}"></i></div>`).join('')}</div>`}
+ if(k==='arch'){const x=arr(d.archetypes)[i]||{};title=x.name;score=x.score;body=x.why?`<p>${esc(x.why)}</p>`:''}
+ if(k==='glass'){const x=arr(d.glasses)[i]||{};title=x.shape;body=x.why?`<p>${esc(x.why)}</p>`:''}
+ const gem=['cut','beard','color','fit','full','star'].includes(k)?`<a class="ghostlink gem" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" data-gem="${key}">✦ ${esc(t('gemTry'))}</a>`:'';acts+=gem;
+ const r=renders[key];if(canR&&!(r&&r.after))acts=`<button class="rbtn" data-rn="${key}">✨ ${esc(t('rTryMe'))}</button>`+acts;
+ if(r&&r.after)acts=`<button class="ghost" data-save="${key}">${esc(t('shSave'))}</button>`+acts;
+ rvOpen(`${['arch','glass','avoid'].includes(k)&&!r?`<div class="dimg sm">${svgCache[key]||''}</div>`:bigPic(key)}<div class="dhead">${score!=null?ring(score,48):''}<h3>${esc(title)}</h3></div>${body}${r&&r.after?`<p class="note">${esc(t('rNote'))}</p>`:''}<div class="acts" style="margin-top:12px">${acts}</div>`);
+ const ba=$('#ba input');if(ba)ba.addEventListener('input',e=>$('#ba').style.setProperty('--x',e.target.value+'%'));rvCur=key}
+let rvCur=null;
+const GEM_BASE='Edit the attached photo of me. Keep exactly the same person: same face, facial features, skin tone, eyes, nose, lips, expression, age, body, pose, background and lighting. Make it look like a real, natural photograph. Change ONLY: ';
+document.addEventListener('click',e=>{const p=e.target.closest('.pic[data-d]');if(p&&report){openDetail(p.dataset.d);return}
+ const gm=e.target.closest('[data-gem]');if(gm){const [k,i]=gm.dataset.gem.split(':');const txt=GEM_BASE+renderJob(k,+i).change;
+  (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast(t('gemCopied'),5000)).catch(()=>toast(t('nocopy')));return}
+ const rn=e.target.closest('[data-rn]');if(rn){const key=rn.dataset.rn,[k,i]=key.split(':');const job=renderJob(k,+i);if(!job.photo||!consentOK()){rvAsk(job,key);return}renderSilent(k,+i).then(()=>{if(rvCur===key&&!$('#rv').hidden)openDetail(key)});openDetail(key);return}
+ const sv=e.target.closest('[data-save]');if(sv){const it=renders[sv.dataset.save];saveBlob(it.blob);return}
+ const gg=e.target.closest('[data-go="guide"]');if(gg){const x=arr(report.b.ranking)[+gg.dataset.i];if(x){gCut=x.name;rvClose();view('guide');renderGuide();scrollTo({top:0})}return}
+ const dc=e.target.closest('#rv [data-c]');if(dc){const x=arr(report.b.ranking)[+dc.dataset.i];if(!x)return;if(dc.dataset.c==='tech')copy(`${x.name}\n${x.tech_card||''}`);else if(dc.dataset.c==='sim')copy(simPrompt(x))}});
+function plain(){const {a={},b={},c={},d={},v={}}=report;return [t('rtitle')+' – '+report.date,'',v.headline,...arr(v.look).map(x=>`- ${x.label}: ${x.value}`),v.why,'',...arr(v.plan).map(p=>`- ${p.when}: ${p.action}`),'',t('sec1').toUpperCase(),a.summary,...arr(a.traits).map(x=>`- ${x.trait}: ${x.assessment}`),'',t('sec2').toUpperCase(),...arr(b.ideal).map(x=>`- ${x.param}: ${x.choice} (${x.why})`),'',t('sec3').toUpperCase(),...arr(b.ranking).map((x,i)=>`${i+1}. ${x.name} – ${x.score}/10: ${x.why}`),'',t('sec4').toUpperCase(),...arr(b.avoid).map(x=>`- ${x.cut}: ${x.reason}`),'',t(report.sex==='m'?'sec5m':'sec5f').toUpperCase(),(c.face_care||{}).verdict,...arr((c.face_care||{}).items).map(x=>`- ${x.area}: ${x.advice}`),'',t('hcolor').toUpperCase(),(c.hair_color||{}).verdict,'',t('sec7').toUpperCase(),...arr(d.archetypes).map(x=>`- ${x.name}: ${x.why}`),`${t('palette')}: ${arr(d.palette).map(p=>p.name).join(', ')}`,...arr(d.outfits).map(o=>`- ${o.occasion}: ${o.look}`)].filter(x=>x!=null).join('\n')}
+async function copy(s){try{await navigator.clipboard.writeText(s);toast(t('copied'))}catch(e){toast(t('nocopy'))}}
+$('#report').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='copyAll')return copy(plain());const x=arr(report.b.ranking)[+b.dataset.i];if(!x)return;
+ if(b.dataset.c==='tech')copy(`${x.name}\n${x.tech_card}`);else if(b.dataset.c==='sim')copy(simPrompt(x));else send(`${t('more')}: "${x.name}"`)});
+
+function renderChat(){$('#log').innerHTML=chatHist.map(m=>`<div class="msg ${m.role==='user'?'u':'a'}">${esc(m.content)}</div>`).join('');const l=$('#log');l.scrollTop=l.scrollHeight}
+async function send(q){if(!q.trim()||busy||!sample)return;busy=true;chatHist.push({role:'user',content:q},{role:'assistant',content:'…'});renderChat();$('#chat').scrollIntoView({behavior:'smooth',block:'start'});
+ const ctx=`${ROLE(true)}\nReport already delivered to the client (JSON): ${JSON.stringify({a:report.a,b:report.b,c:report.c,d:report.d,v:report.v}).slice(0,16000)}\nContinue the consultation conversationally, one proposal at a time, short answers (max 180 words), plain text without markdown, in ${t('lang')}. Recommend decisively. You cannot generate images: if the client wants to see a cut, point them to the "${t('cSim')}" button.`;
+ const fixed=[];for(const m of [{role:'user',content:ctx},{role:'assistant',content:'OK.'},...chatHist.slice(0,-1)]){const l=fixed[fixed.length-1];if(l&&l.role===m.role)l.content+='\n'+m.content;else fixed.push({...m})}
+ try{const r=await sample(fixed,{cache:false,onText:({text})=>{chatHist[chatHist.length-1].content=text;renderChat()}});chatHist[chatHist.length-1].content=r.text}
+ catch(e){chatHist[chatHist.length-1].content=e&&e.code==='rate_limited'?t('rate'):t('chatErr')}
+ renderChat();busy=false}
+$('#chatForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#chatIn').value;$('#chatIn').value='';send(v)});
+$('#sugg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)send(b.textContent)});
+/* ---------- tabs ---------- */
+let curView='report';
+function view(v){curView=v;['report','star','shop','guide','insta'].forEach(k=>$('#'+k).hidden=k!==v);$('#share').hidden=v!=='report';$('#tries').hidden=v!=='report'||!tries.length;$('#chat').hidden=v!=='report'||!sample;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){view(b.dataset.v);scrollTo({top:0})}});
+const save=()=>{if(!report)return;report.savedAt=Date.now();try{localStorage.setItem('specchio_v2',JSON.stringify(report))}catch(e){}cloudSave('report',report)};
+let cloud=null,cloudBusy={},cloudNext={};
+async function cloudSave(k,val){if(!cloud)return;if(cloudBusy[k]){cloudNext[k]=val;return}cloudBusy[k]=true;
+ try{await cloud.doc(k).set({json:JSON.stringify(val),savedAt:Date.now()})}catch(e){}cloudBusy[k]=false;if(cloudNext[k]){const v=cloudNext[k];cloudNext[k]=null;cloudSave(k,v)}}
+async function cloudInit(){try{const db=await window.claude.use('db'),user=await window.claude.use('user');if(!db||!user)return;const id=await user.id();if(!id)return;
+ const col=db.collection('data/users/'+id);
+ const get=k=>Promise.race([col.doc(k).get(),new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),10000))]);
+ const [rs,ss]=await Promise.all([get('report'),get('sizes')]);cloud=col;$('#syncNote').hidden=false;
+ if(rs.exists){const d=rs.data();const r=JSON.parse(d.json||'null');if(r&&r.b&&(!report||(r.savedAt||0)>(report.savedAt||0))){report=r;try{localStorage.setItem('specchio_v2',d.json)}catch(e){}if($('#progress').hidden)show()}}
+ else if(report&&!(rs.metadata&&rs.metadata.fromCache))cloudSave('report',report);
+ if(ss.exists){try{Object.assign(sz,JSON.parse(ss.data().json||'{}'));$('#szTop').value=sz.top||'';$('#szBottom').value=sz.bottom||'';$('#szShoe').value=sz.shoe||'';if(MK[sz.mkt])$('#mkt').value=sz.mkt;renderShop()}catch(e){}}
+}catch(e){}}
+const errMsg=e=>e&&e.code==='rate_limited'?t('rate'):e&&e.code==='not_granted'?t('nogrant'):t('chatErr');
+
+/* ---------- shopping ---------- */
+const CATK={clothing:'kCl',shoes:'kSh',accessories:'kAc',grooming:'kGr',skincare:'kSk'};
+let shopCat='all';
+let sz={top:'',bottom:'',shoe:'',mkt:''};try{Object.assign(sz,JSON.parse(localStorage.getItem('specchio_sizes')||'{}'))}catch(e){}
+if(!MK[sz.mkt])sz.mkt={it:'IT',fr:'FR',es:'ES',pt:'PT',en:'UK',zh:'CN'}[lang]||'IT';
+$('#mkt').innerHTML=Object.entries(MK).map(([k,v])=>`<option value="${k}">${esc(v[0])}</option>`).join('');
+$('#szTop').value=sz.top;$('#szBottom').value=sz.bottom;$('#szShoe').value=sz.shoe;$('#mkt').value=sz.mkt;
+['szTop','szBottom','szShoe','mkt'].forEach(id=>$('#'+id).addEventListener('input',()=>{sz={top:$('#szTop').value,bottom:$('#szBottom').value.trim(),shoe:$('#szShoe').value.trim(),mkt:$('#mkt').value};try{localStorage.setItem('specchio_sizes',JSON.stringify(sz))}catch(e){}cloudSave('sizes',sz);renderShop()}));
+function withSize(x){const q=String(x.query||x.item||'').trim();const v=x.fits==='top'?sz.top:x.fits==='bottom'?sz.bottom:x.fits==='shoe'?sz.shoe:'';if(!v)return q;return lang==='zh'?`${q} ${v}${x.fits==='shoe'?'码':''}`:`${q} ${x.fits==='shoe'?t('shoeW'):t('sizeW')} ${v}`}
+function links(x){const q=withSize(x);const wear=['clothing','shoes','accessories'].includes(x.category);return `<div class="links">${esc(t('srch'))} ${MK[sz.mkt][1].filter(s=>wear||!s[2]).map(s=>`<a href="${s[1]}${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer">${esc(s[0])}</a>`).join('')}</div>`}
+const shopItem=x=>`<div class="item"><b>${esc(x.item||x.type)}</b>${x.src?`<span class="tag">${esc(t('fromStar'))} ${esc(x.src)}</span>`:''}${x.why?`<span class="why">${esc(x.why)}</span>`:''}${links(x)}</div>`;
+function shopItems(){if(!report)return[];const out=arr(report.d&&report.d.shopping).map(x=>({...x}));
+ arr(report.c&&report.c.routine&&report.c.routine.products).forEach(p=>out.push({category:p.category==='skincare'?'skincare':'grooming',item:p.type,why:p.why,query:p.query||p.type,fits:'none'}));
+ arr(report.picks).forEach(pk=>arr(pk.shopping).forEach(x=>out.push({...x,src:pk.name})));return out}
+function renderShop(){const all=shopItems();const cats=['all',...Object.keys(CATK).filter(c=>all.some(x=>x.category===c))];if(!cats.includes(shopCat))shopCat='all';
+ $('#shopCats').innerHTML=cats.map(c=>`<button type="button" data-c="${c}" class="${c===shopCat?'on':''}">${esc(t(c==='all'?'all':CATK[c]))}</button>`).join('');
+ const xs=all.filter(x=>shopCat==='all'||x.category===shopCat);$('#shopList').innerHTML=xs.length?xs.map(shopItem).join(''):`<p>${esc(t('noShop'))}</p>`}
+$('#shopCats').addEventListener('click',e=>{const b=e.target.closest('button');if(b){shopCat=b.dataset.c;renderShop()}});
+
+/* ---------- make me a star ---------- */
+let starCat='cA';
+const brief=()=>JSON.stringify({face:report.a,ideal_cut:report.b&&report.b.ideal,top_cuts:arr(report.b&&report.b.ranking).map(x=>x.name),care:report.c&&report.c.face_care&&report.c.face_care.verdict,hair_colour:report.c&&report.c.hair_color&&report.c.hair_color.verdict,style:report.d&&{archetypes:report.d.archetypes,undertone:report.d.undertone,palette:report.d.palette}}).slice(0,12000);
+const PS_auto=()=>`Client analysis: ${brief()}\nMAKE ME A STAR. Suggest 6 well-known people or film/TV characters (mix actors, singers, footballers and film characters) whose LOOK this client can realistically borrow because they share key traits from the analysis (face shape, hair type and density, ${M()?'beard growth, ':''}colouring, style identity). This is style inspiration based on the listed traits, NOT a claim of facial likeness. Format: {"stars":[{"name":"","kind":"actor|singer|footballer|character","score":8,"shared":"traits in common","borrow":"what to copy: cut, ${M()?'beard, ':''}outfits","adapt":"what to adjust for this client"}]}`;
+const PS_one=n=>`Client analysis: ${brief()}\nThe client wants to take inspiration from: ${JSON.stringify(n)}. Describe that person's or character's signature style and adapt it to this client's face, hair and colouring. Be honest: if it does not suit, say so and give the closest version that works. Format: {"name":"","fit":7,"signature":"2 sentences","works":[""],"adapt":[""],"haircut":"","face_care":"${M()?'beard':'brows and make-up'} advice","outfits":[{"occasion":"","look":"","colors":["#top hex","#bottom hex","#shoes hex"]}],"shopping":[{"category":"clothing|shoes|accessories|grooming|skincare","item":"","why":"","query":"short shop search query in the client's language","fits":"top|bottom|shoe|none"}]}`;
+const ul=xs=>arr(xs).length?`<ul>${arr(xs).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
+function renderStar(){if(!report)return;const g=STARS[report.sex==='f'?'f':'m'];
+ $('#starCats').innerHTML=Object.keys(g).map(k=>`<button type="button" data-k="${k}" class="${k===starCat?'on':''}">${esc(t(k))}</button>`).join('');
+ $('#starNames').innerHTML=g[starCat].map(n=>`<button type="button" data-n="${esc(n)}">${esc(n)}</button>`).join('');
+ $('#autoStars').innerHTML=arr(report.stars).map(x=>`<div class="star"><header><span class="score">${esc(x.score)}</span><div><h5>${esc(x.name)}</h5></div></header><ul><li><b>${esc(t('shared'))}:</b> ${esc(x.shared)}</li><li><b>${esc(t('borrow'))}:</b> ${esc(x.borrow)}</li><li><b>${esc(t('adapt'))}:</b> ${esc(x.adapt)}</li></ul><div class="acts"><button class="ghost" data-n="${esc(x.name)}">${esc(t('starGo'))}</button></div></div>`).join('');
+ $('#autoBtn').hidden=!!arr(report.stars).length;
+ $('#picks').innerHTML=arr(report.picks).map((p,pi)=>`<div class="star"><header><span class="score">${esc(p.fit)}</span><div><h5>${esc(p.name)}</h5><div style="color:var(--mute);font-size:14px">${esc(t('fit'))} /10</div></div></header><div class="acts" style="margin-top:8px">${RB('star',pi)}<a class="ghostlink" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(p.name+' style')}" target="_blank" rel="noopener noreferrer">${esc(t('starPics'))} ${esc(p.name)} ↗</a></div><p style="margin:8px 0"><b>${esc(t('sig'))}:</b> ${esc(p.signature)}</p>${arr(p.works).length?`<b>${esc(t('works'))}</b>${ul(p.works)}`:''}${arr(p.adapt).length?`<b>${esc(t('adapt'))}</b>${ul(p.adapt)}`:''}${kv([[t('haircut'),p.haircut],[t(report.sex==='m'?'sec5m':'sec5f'),p.face_care]].filter(r=>r[1]).map(r=>row(r[0],r[1])).concat(arr(p.outfits).map(o=>row(t('outfit')+' · '+o.occasion,o.look))))}${arr(p.shopping).length?`<h4>${esc(t('tabB'))}</h4>${arr(p.shopping).map(shopItem).join('')}`:''}</div>`).join('');}
+async function starAuto(){if(busy||!sample)return;busy=true;$('#autoStatus').textContent=t('thinking');$('#autoBtn').disabled=true;
+ try{const r=await ask(PS_auto(),false);report.stars=arr(r&&r.stars);save();$('#autoStatus').textContent=''}catch(e){$('#autoStatus').textContent=errMsg(e)}
+ busy=false;$('#autoBtn').disabled=false;renderStar()}
+async function starPick(n){n=String(n||'').trim().slice(0,80);if(!n||busy||!sample)return;busy=true;$('#pickStatus').textContent=t('thinking')+' '+n;
+ try{const r=await ask(PS_one(n),false);if(r&&r.name){report.picks=[r,...arr(report.picks).filter(p=>p.name!==r.name)].slice(0,6);save()}$('#pickStatus').textContent='';$('#starIn').value=''}catch(e){$('#pickStatus').textContent=errMsg(e)}
+ busy=false;renderStar();renderShop();$('#picks').scrollIntoView({behavior:'smooth',block:'start'})}
+$('#autoBtn').addEventListener('click',starAuto);
+$('#starCats').addEventListener('click',e=>{const b=e.target.closest('button');if(b){starCat=b.dataset.k;renderStar()}});
+$('#star').addEventListener('click',e=>{const b=e.target.closest('button[data-n]');if(b)starPick(b.dataset.n)});
+$('#starForm').addEventListener('submit',e=>{e.preventDefault();starPick($('#starIn').value)});
+
+/* ---------- insta me ---------- */
+let instaCtx='x1',instaImg=null,instaUrl='';
+const PI=(c,v,pic)=>`Client analysis: ${brief()}\nINSTA ME. The client will post on Instagram. Context: ${c}. Mood/message: ${v||'not given'}. ${pic?'The attached image is the photo the client wants to post: give honest, specific feedback and how to improve it.':'No photo attached.'}
+Give: the client's best side and angle, based on the profile analysis; 5 poses tailored to this face shape and build (chin, head tilt, shoulders, hands, gaze); light and framing (time of day, light direction, distance, composition); filter and editing matched to the client's palette and undertone (one Instagram filter or a named style, plus concrete slider values for exposure, contrast, warmth, saturation, highlights, shadows, sharpness, vignette); 3 captions; 20 hashtags mixing broad, medium, niche and local tags (no spammy or follow-for-follow tags); 5 music tracks that really exist, are well known and likely in Instagram's music library, fitting the image and context; posting tips (format reel/carousel/photo, best time, engagement). Format: {"photo_feedback":"","best_side":"","poses":[{"name":"","how":""}],"light":[""],"edit":{"style":"","filter":"","settings":[{"label":"","value":""}]},"captions":[""],"hashtags":["#..."],"music":[{"artist":"","title":"","mood":"","why":""}],"tips":[""]}`;
+function ipPick(){$('#ipCam').innerHTML=`${CAM}${esc(t('shoot'))}<input type="file" accept="image/*" capture="user">`;$('#ipGal').innerHTML=`${GAL}${esc(t('pick'))}<input type="file" accept="image/*">`}
+function renderInsta(){if(!report)return;ipPick();
+ $('#instaCtx').innerHTML=['x1','x2','x3','x4','x5','x6','x7','x8'].map(k=>`<button type="button" data-k="${k}" class="${k===instaCtx?'on':''}">${esc(t(k))}</button>`).join('');
+ const r=report.insta;if(!r){$('#instaOut').innerHTML='';return}
+ const tags=arr(r.hashtags).map(h=>'#'+String(h).replace(/^#+/,'').replace(/\s+/g,'')).filter(h=>h.length>1);
+ const tr=x=>`${x.artist} ${x.title}`;
+ let h='';
+ if(r.photo_feedback)h+=`<article class="phase"><h3 style="font-size:24px">${esc(t('photoFb'))}</h3><p>${esc(r.photo_feedback)}</p></article>`;
+ h+=`<article class="phase"><h3 style="font-size:24px">${esc(t('poses'))}</h3>${r.best_side?`<p><b>${esc(t('bestSide'))}:</b> ${esc(r.best_side)}</p>`:''}${kv(arr(r.poses).map(p=>row(p.name,p.how)))}${arr(r.light).length?`<h4>${esc(t('light'))}</h4>${ul(r.light)}`:''}</article>`;
+ const ed=r.edit||{};
+ h+=`<article class="phase"><h3 style="font-size:24px">${esc(t('edit'))}</h3><p><b>${esc(ed.filter)}</b>${ed.style?` — ${esc(ed.style)}`:''}</p>${kv(arr(ed.settings).map(x=>row(x.label,x.value)))}</article>`;
+ h+=`<article class="phase"><h3 style="font-size:24px">${esc(t('captions'))}</h3>${arr(r.captions).map((c,i)=>`<div class="item"><p style="margin:0 0 6px">${esc(c)}</p><button class="ghost" style="min-height:38px;font-size:14px;padding:4px 12px" data-cap="${i}">${esc(t('copy'))}</button></div>`).join('')}<h4>${esc(t('tags'))}</h4><div class="chips">${tags.map(x=>`<span>${esc(x)}</span>`).join('')}</div><button class="ghost" id="copyTags">${esc(t('copyTags'))}</button></article>`;
+ h+=`<article class="phase"><h3 style="font-size:24px">${esc(t('music'))}</h3>${arr(r.music).map(m=>`<div class="item"><b>${esc(m.title)}</b> · ${esc(m.artist)}${m.mood?`<span class="tag">${esc(m.mood)}</span>`:''}<span class="why">${esc(m.why)}</span><div class="links">${esc(t('listen'))} <a href="https://open.spotify.com/search/${encodeURIComponent(tr(m))}" target="_blank" rel="noopener noreferrer">Spotify</a><a href="https://www.youtube.com/results?search_query=${encodeURIComponent(tr(m))}" target="_blank" rel="noopener noreferrer">YouTube</a></div></div>`).join('')}</article>`;
+ if(arr(r.tips).length)h+=`<article class="phase"><h3 style="font-size:24px">${esc(t('tips'))}</h3>${ul(r.tips)}<p class="note">${esc(t('instaNote'))}</p></article>`;
+ $('#instaOut').innerHTML=h;$('#instaOut')._tags=tags.join(' ')}
+$('#instaCtx').addEventListener('click',e=>{const b=e.target.closest('button');if(b){instaCtx=b.dataset.k;renderInsta()}});
+$('#insta').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{instaImg=await shrink(f);if(instaUrl)URL.revokeObjectURL(instaUrl);instaUrl=URL.createObjectURL(instaImg);$('#ipPrev').src=instaUrl;$('#ipPrev').hidden=false}catch(x){toast(x.message)}});
+$('#instaOut').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='copyTags')copy($('#instaOut')._tags||'');else if(b.dataset.cap!=null)copy(arr(report.insta.captions)[+b.dataset.cap]||'')});
+$('#instaBtn').addEventListener('click',async()=>{if(busy||!sample)return;busy=true;$('#instaBtn').disabled=true;$('#instaStatus').textContent=t('thinking');
+ try{const o={modelTier:'complex'};if(instaImg)o.images=[instaImg];const r=await sample.json(ROLE(!instaImg).replace(/Attached images, in order:[^\n]*/,'')+'\n\n'+PI(t(instaCtx),$('#vibe').value.trim(),!!instaImg)+'\n\nReply with valid JSON only.',o);report.insta=r;save();$('#instaStatus').textContent='';renderInsta();$('#instaOut').scrollIntoView({behavior:'smooth',block:'start'})}
+ catch(e){$('#instaStatus').textContent=errMsg(e)}busy=false;$('#instaBtn').disabled=false});
+
+/* ---------- share card ---------- */
+const APP_URL=window.claude?'https://claude.ai/artifact/HeveBc9NEmieEFogHSQVk7':location.origin+location.pathname;
+const FILT={f1:'none',f2:'sepia(.18) saturate(1.15) brightness(1.04)',f3:'saturate(.9) hue-rotate(-8deg) brightness(1.03) contrast(1.05)',f4:'grayscale(1) contrast(1.15)',f5:'sepia(.4) contrast(.92) brightness(1.06) saturate(.85)'};
+let shFilter='f1',shImg=null,shBitmap=null;
+function loadBmp(b){return new Promise(r=>{if(!b)return r(null);const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src=URL.createObjectURL(b)})}
+function wrapText(c,txt,x,y,maxW,lh,maxL){txt=String(txt||'').trim();const cjk=/[　-鿿]/.test(txt);const toks=cjk?[...txt]:txt.split(/\s+/);const sep=cjk?'':' ';const lines=[];let line='';
+ for(const w of toks){const test=line?line+sep+w:w;if(c.measureText(test).width>maxW&&line){lines.push(line);line=w}else line=test}if(line)lines.push(line);
+ const out=lines.slice(0,maxL);if(lines.length>maxL){let l=out[maxL-1];while(c.measureText(l+'…').width>maxW&&l.length>1)l=l.slice(0,-1);out[maxL-1]=l+'…'}
+ out.forEach(l=>{c.fillText(l,x,y);y+=lh});return y}
+function illusImg(){const r=report,m=r.sex!=='f',top=arr(r.b&&r.b.ranking)[0]||{},lk=k=>arr(r.v&&r.v.look).find(x=>x.key===k);
+ const cut=(lk('cut')&&HAIR[lk('cut').ref])?lk('cut').ref:(HAIR[top.style_key]?top.style_key:guessCut(top.name,!m));
+ const bs=arr(r.c&&r.c.face_care&&r.c.face_care.styles)[0]||{};const beard=m?((lk('beard')&&BEARD[lk('beard').ref])?lk('beard').ref:(BEARD[bs.style_key]?bs.style_key:guessBeard(bs.name))):'clean';
+ const col=(lk('hair_color')&&/^#/.test(lk('hair_color').ref||''))?lk('hair_color').ref:(arr(r.c&&r.c.hair_color&&r.c.hair_color.options)[0]||{}).hex;
+ const svg=headSvgFront(cut,beard,col,1).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="600" height="700" ').replace(/var\(--card\)/g,'#f3eee6').replace(/var\(--ink\)/g,'#1b1a1f').replace(/var\(--blue\)/g,'#2b4b78');
+ return new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)})}
+async function drawCard(){if(!report)return;const cv=$('#card'),c=cv.getContext('2d'),W=1080,H=1350,v=report.v||{};
+ try{await document.fonts.ready}catch(e){}
+ const photo=$('#shInc').checked&&shBitmap;const pH=photo?640:0;
+ c.fillStyle='#1b1a1f';c.fillRect(0,0,W,H);
+ if(photo){const im=shBitmap,r=Math.max(W/im.width,pH/im.height),w=im.width*r,h=im.height*r;c.save();c.beginPath();c.rect(0,0,W,pH);c.clip();c.filter=FILT[shFilter];c.drawImage(im,(W-w)/2,(pH-h)/2.6,w,h);c.restore();c.filter='none';
+  const g=c.createLinearGradient(0,pH-220,0,pH);g.addColorStop(0,'rgba(27,26,31,0)');g.addColorStop(1,'rgba(27,26,31,1)');c.fillStyle=g;c.fillRect(0,pH-220,W,220)}
+ for(let i=0;i<16;i++){c.fillStyle=['#c4302b','#f3eee6','#2b4b78','#f3eee6'][i%4];c.fillRect(i*W/16,photo?pH:0,W/16+1,14)}
+ const F='"Big Shoulders Display","PingFang SC","Noto Sans SC",Impact,sans-serif',B='Figtree,"PingFang SC","Noto Sans SC",system-ui,sans-serif';
+ let y=(photo?pH:0)+90;c.fillStyle='#f3eee6';c.font=`600 30px ${B}`;c.fillText(t('cardBy')+' VISAGO',64,y);y+=70;
+ c.font=`900 ${photo?60:86}px ${F}`;y=wrapText(c,v.headline||t('rtitle'),64,y,W-128,photo?64:90,photo?3:4)+10;
+ const look=arr(v.look).slice(0,photo?4:6);c.font=`600 28px ${B}`;
+ look.forEach((x,i)=>{const col=i%2,row=Math.floor(i/2),bx=64+col*((W-128)/2+10),by=y+row*118;c.fillStyle='rgba(243,238,230,.1)';c.beginPath();c.roundRect(bx,by,(W-128)/2-10,104,18);c.fill();
+  c.fillStyle='#c9c2b8';c.font=`600 24px ${B}`;c.fillText(String(x.label||'').slice(0,28),bx+22,by+38);c.fillStyle='#f3eee6';c.font=`700 30px ${B}`;wrapText(c,x.value,bx+22,by+78,(W-128)/2-54,32,1)});
+ y+=Math.ceil(look.length/2)*118+20;
+ const pal=arr(report.d&&report.d.palette).slice(0,9);if(y+60<H-100)pal.forEach((p,i)=>{c.fillStyle=hex(p.hex);c.beginPath();c.arc(94+i*84,y+30,30,0,Math.PI*2);c.fill()});
+ if(!photo){try{const im=await illusImg();if(im){const iw=500,ih=583;c.drawImage(im,W-iw-30,H-74-ih+20,iw,ih)}}catch(e){}}
+ c.fillStyle='#c4302b';c.fillRect(0,H-74,W,74);c.fillStyle='#fff';c.font=`900 40px ${F}`;c.fillText('VISAGO',64,H-24);c.font=`600 24px ${B}`;const tg=t('sub');c.fillText(tg,W-64-c.measureText(tg).width,H-28)}
+function shareText(){const v=report.v||{};return `${t('shText')}: ${v.headline||''}\n${arr(v.look).slice(0,4).map(x=>`• ${x.label}: ${x.value}`).join('\n')}\n${APP_URL}`}
+async function renderShare(){if(!report)return;
+ $('#shCam').innerHTML=`${CAM}${esc(t('shoot'))}<input type="file" accept="image/*" capture="user">`;$('#shGal').innerHTML=`${GAL}${esc(t('pick'))}<input type="file" accept="image/*">`;
+ $('#shFilters').innerHTML=['f1','f2','f3','f4','f5'].map(k=>`<button type="button" data-f="${k}" class="${k===shFilter?'on':''}">${esc(t(k))}</button>`).join('');
+ $('#shSave').textContent=t('shSave');$('#shWa').href='https://wa.me/?text='+encodeURIComponent(shareText());$('#shFb').href='https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(APP_URL)+'&quote='+encodeURIComponent(t('shText'));
+ const src=shImg||imgs.front||null;if(src&&!shBitmap)shBitmap=await loadBmp(src);drawCard()}
+$('#share').addEventListener('change',async e=>{if(e.target.id==='shInc')return drawCard();const f=e.target.files&&e.target.files[0];if(!f)return;try{shImg=await shrink(f,1600);shBitmap=await loadBmp(shImg);$('#shInc').checked=true;drawCard()}catch(x){toast(x.message)}});
+$('#shFilters').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;shFilter=b.dataset.f;document.querySelectorAll('#shFilters button').forEach(x=>x.classList.toggle('on',x===b));drawCard()});
+$('#shSave').addEventListener('click',async()=>{const blob=await new Promise(r=>$('#card').toBlob(r,'image/jpeg',.92));if(!blob)return;const name='visago-look.jpg';
+ try{if(window.claude){const dl=await window.claude.use('downloads');if(!dl)throw 0;await dl.save({filename:name,data:blob});toast(t('shSaved'));return}
+  const file=new File([blob],name,{type:'image/jpeg'});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:shareText()});return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();toast(t('shSaved'))}
+ catch(e){if(e&&(e.code==='declined'||e.name==='AbortError'))return;toast(t('shNo'))}});
+
+/* ---------- standalone API (GitHub / Vercel) ---------- */
+const API=(document.querySelector('meta[name=visago-api]')||{}).content||'';
+const b64=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(',')[1]);fr.readAsDataURL(b)});
+function apiSample(){const call=async(input,o={})=>{const msgs=(typeof input==='string'?[{role:'user',content:input}]:input).map(m=>({role:m.role,content:m.content}));
+ const pics=await Promise.all(arr(o.images).map(b64));const last=msgs[msgs.length-1];
+ last.content=[...pics.map(d=>({type:'image',source:{type:'base64',media_type:'image/jpeg',data:d}})),{type:'text',text:String(last.content)}];
+ const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({messages:msgs,tier:o.modelTier||'default'})});
+ if(r.status===429)throw{code:'rate_limited',message:'rate'};if(!r.ok)throw{code:'error',message:'HTTP '+r.status};
+ const j=await r.json();const text=j.text||'';if(o.onText)o.onText({text,delta:text});return{text,truncated:!!j.truncated}};
+ call.json=async(i,o)=>{const{text}=await call(i,o);const a=text.indexOf('{'),z=text.lastIndexOf('}');if(a<0||z<a)throw{code:'error',message:'JSON'};return JSON.parse(text.slice(a,z+1))};
+ call.limits=async()=>({images:true});return call}
+
+/* ---------- cut guide + find a pro ---------- */
+let gCut=null,geo=null;
+const PB=c=>`Client analysis: ${brief()}\nChosen cut: ${JSON.stringify(c)}\nCUT GUIDE FOR THE PROFESSIONAL. Write a precise technical guide a ${M()?'barber':'hairdresser'} can follow to execute this cut on THIS client (hair type, density, growth direction, cowlicks, head shape from the analysis). Use concrete measures (cm, clipper guard numbers in mm). Format: {"name":"","summary":"2 sentences describing the finished cut, for the professional","script":"what the client should say to the ${M()?'barber':'hairdresser'}, 3-4 sentences in first person","pro_terms":["international trade terms, e.g. low taper fade, point cutting, textured crop"],"zones":[{"key":"top|fringe|crown|sides|back|nape","label":"","length":"","tool":""}],"steps":[{"title":"","how":""}],"finish":"","products":[""],"home_styling":[""],"avoid":[""],"maintenance":"","search_terms":"short phrase in the client's language to find a specialist, e.g. 'barbiere low taper fade'","reference_query":"short English query to find photos of this exact cut","hashtags":["#lowtaperfade"]}`;
+const DZ={top:{p:'M318,96 C300,52 232,38 186,64 L204,92 C232,78 278,82 300,108 Z',a:[250,66],l:[250,22,'middle']},
+ crown:{p:'M186,64 C168,74 158,84 152,96 L178,106 C184,98 192,94 204,92 Z',a:[176,86],l:[120,30,'middle']},
+ fringe:{p:'M300,108 C314,112 322,124 320,140 L308,136 C308,124 304,116 294,112 Z',a:[312,124],l:[352,92,'start']},
+ sides:{p:'M204,92 C232,80 276,84 294,112 L288,160 C270,150 244,148 224,160 Z',a:[262,124],l:[352,170,'start']},
+ back:{p:'M152,96 C138,124 136,156 146,186 L184,180 C178,152 180,122 178,106 Z',a:[160,140],l:[96,130,'end']},
+ nape:{p:'M146,186 C150,206 158,222 168,234 L196,224 C190,210 186,196 184,180 Z',a:[172,208],l:[96,220,'end']}};
+function headSvg(zones){const z={};arr(zones).forEach(x=>{if(DZ[x.key])z[x.key]=x});
+ const col={top:'#c4302b',crown:'#e07a5f',fringe:'#f2a65a',sides:'#2b4b78',back:'#5b7db1',nape:'#8fb0dc'};
+ let h=`<svg viewBox="0 0 470 300" role="img" aria-label="Head diagram"><path d="M150,244 C116,204 112,118 160,74 C204,36 284,42 312,94 C326,118 328,140 326,160 L344,192 L326,200 C328,218 318,238 294,244 L252,248 L246,284 L168,284 Z" fill="var(--card)" stroke="var(--ink)" stroke-width="2.5"/><ellipse cx="236" cy="176" rx="12" ry="20" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+ for(const k in DZ){const d=DZ[k],has=z[k];h+=`<path d="${d.p}" fill="${col[k]}" opacity="${has?0.9:0.15}"/>`}
+ for(const k in z){const d=DZ[k],x=z[k];h+=`<line x1="${d.a[0]}" y1="${d.a[1]}" x2="${d.l[0]+(d.l[2]==='end'?6:d.l[2]==='start'?-6:0)}" y2="${d.l[1]+(d.l[2]==='middle'?8:-4)}" stroke="var(--ink)" stroke-width="1"/><text class="l" x="${d.l[0]}" y="${d.l[1]-8}" text-anchor="${d.l[2]}">${esc(String(x.label||k).slice(0,18))}</text><text x="${d.l[0]}" y="${d.l[1]+13}" text-anchor="${d.l[2]}">${esc(String(x.length||'').slice(0,20))}</text>`}
+ return h+'</svg>'}
+const q=s=>encodeURIComponent(s);
+function guideText(g){return [g.name,'',g.summary,'',g.script,'',t('gZones')+':',...arr(g.zones).map(z=>`- ${z.label}: ${z.length}${z.tool?` (${z.tool})`:''}`),'',t('gSteps')+':',...arr(g.steps).map((s,i)=>`${i+1}. ${s.title}: ${s.how}`),'',t('gFinish')+': '+(g.finish||''),t('gMaint')+': '+(g.maintenance||'')].join('\n')}
+function renderGuide(){if(!report)return;const cuts=arr(report.b&&report.b.ranking);if(!gCut&&cuts[0])gCut=cuts[0].name;
+ $('#gCuts').innerHTML=cuts.map(c=>`<button type="button" data-c="${esc(c.name)}" class="${c.name===gCut?'on':''}">${esc(c.name)}</button>`).join('');
+ const g=(report.guides||{})[gCut];$('#gBtn').hidden=!!g;
+ if(!g){$('#gOut').innerHTML='';renderFind(null);return}
+ const rq=g.reference_query||g.name;const tags=arr(g.hashtags).map(h=>String(h).replace(/^#+/,'').replace(/\s+/g,'')).filter(Boolean);
+ const rc=arr(report.b&&report.b.ranking).find(x=>x.name===gCut)||{};const gk=HAIR[rc.style_key]?rc.style_key:guessCut(g.name,report.sex==='f');const ghc=(arr(report.c&&report.c.hair_color&&report.c.hair_color.options)[0]||{}).hex;
+ let h=`<div class="show"><div style="display:grid;grid-template-columns:minmax(0,110px) minmax(0,1fr);gap:14px;align-items:center"><div style="background:rgba(255,255,255,.12);border-radius:14px;padding:6px">${headSvgFront(gk,'clean',ghc)}</div><div><small>${esc(t('gShow'))}</small><h3>${esc(g.name)}</h3></div></div><p>${esc(g.summary)}</p>${g.script?`<p style="margin-top:12px;font-size:16px;opacity:.9">“${esc(g.script)}”</p>`:''}<div class="terms">${arr(g.pro_terms).map(x=>`<span>${esc(x)}</span>`).join('')}</div></div>`;
+ h+=`<article class="phase"><h3 style="font-size:24px">${esc(t('gZones'))}</h3><div class="dia">${headSvg(g.zones)}<div>${kv(arr(g.zones).map(z=>row(z.label,z.length,z.tool)))}</div></div></article>`;
+ h+=`<article class="phase"><h3 style="font-size:24px">${esc(t('gSteps'))}</h3><ol class="steps">${arr(g.steps).map(s=>`<li><b>${esc(s.title)}</b><span class="why">${esc(s.how)}</span></li>`).join('')}</ol></article>`;
+ h+=`<article class="phase">${g.finish?`<h4 style="margin-top:0">${esc(t('gFinish'))}</h4><p>${esc(g.finish)}</p>`:''}${chips('products',g.products)}${arr(g.home_styling).length?`<h4>${esc(t('gHome'))}</h4>${ul(g.home_styling)}`:''}${arr(g.avoid).length?`<h4>${esc(t('gAvoid'))}</h4>${ul(g.avoid)}`:''}${g.maintenance?`<h4>${esc(t('gMaint'))}</h4><p>${esc(g.maintenance)}</p>`:''}</article>`;
+ const L_=(n,u)=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${esc(n)}</a>`;
+ h+=`<article class="phase"><h3 style="font-size:24px">${esc(t('gRefs'))}</h3><div class="links">${L_('Google Images','https://www.google.com/search?tbm=isch&q='+q(rq))}${L_('Pinterest','https://www.pinterest.com/search/pins/?q='+q(rq))}${L_('YouTube tutorial','https://www.youtube.com/results?search_query='+q(rq+' tutorial'))}${tags.slice(0,3).map(x=>L_('#'+x,'https://www.instagram.com/explore/tags/'+q(x.toLowerCase())+'/')).join('')}</div><p class="note">${esc(t('gRefsNote'))}</p>
+ <div class="soc"><button class="sv" id="gCopy">${esc(t('gCopy'))}</button><a class="wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=${q(guideText(g))}">${esc(t('gWa'))}</a></div></article>`;
+ $('#gOut').innerHTML=h;renderFind(g)}
+function renderFind(g){const city=$('#city').value.trim();const terms=(g&&g.search_terms)||(M()?'barber':'hairdresser');const where=city||'';
+ if(!city&&!geo){$('#fLinks').innerHTML='';return}
+ const L_=(n,u)=>`<a href="${u}" target="_blank" rel="noopener noreferrer">${esc(n)}</a>`;
+ const maps=geo?`https://www.google.com/maps/search/${q(terms)}/@${geo[0]},${geo[1]},14z`:`https://www.google.com/maps/search/${q(terms+' '+where)}`;
+ const tag=where.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').split(/[\s,]+/)[0]||'';
+ $('#fLinks').innerHTML=`<h4>${esc(t('fMaps'))}</h4><div class="links">${L_(t('fMaps'),maps)}</div>
+ <h4>${esc(t('fBook'))}</h4><div class="links">${L_('Planity','https://www.google.com/search?q='+q('site:planity.com '+terms+' '+where))}${L_('Treatwell','https://www.google.com/search?q='+q('site:treatwell '+terms+' '+where))}</div>
+ <h4>${esc(t('fIg'))}</h4><div class="links">${L_('Instagram','https://www.google.com/search?q='+q('site:instagram.com '+terms+' '+where))}${tag?L_('#'+(M()?'barber':'hair')+tag,'https://www.instagram.com/explore/tags/'+q((M()?'barber':'hair')+tag)+'/')+L_('#'+(M()?'barbershop':'hairsalon')+tag,'https://www.instagram.com/explore/tags/'+q((M()?'barbershop':'hairsalon')+tag)+'/'):''}</div>`}
+$('#gCuts').addEventListener('click',e=>{const b=e.target.closest('button');if(b){gCut=b.dataset.c;renderGuide()}});
+$('#gBtn').addEventListener('click',async()=>{const c=arr(report.b&&report.b.ranking).find(x=>x.name===gCut);if(!c||busy||!sample)return;busy=true;$('#gBtn').disabled=true;$('#gStatus').textContent=t('thinking');
+ try{const r=await ask(PB(c),false);report.guides=Object.assign({},report.guides,{[gCut]:r});save();$('#gStatus').textContent='';renderGuide()}catch(e){$('#gStatus').textContent=errMsg(e)}busy=false;$('#gBtn').disabled=false});
+$('#gOut').addEventListener('click',e=>{if(e.target.id==='gCopy')copy(guideText(report.guides[gCut]))});
+try{$('#city').value=localStorage.getItem('visago_city')||''}catch(e){}
+$('#city').addEventListener('input',()=>{geo=null;try{localStorage.setItem('visago_city',$('#city').value)}catch(e){}renderFind((report&&report.guides||{})[gCut])});
+$('#locBtn').addEventListener('click',()=>{const no=()=>{$('#locStatus').textContent=t('fLocNo');$('#city').focus()};
+ if(!navigator.geolocation)return no();try{navigator.geolocation.getCurrentPosition(p=>{geo=[p.coords.latitude.toFixed(4),p.coords.longitude.toFixed(4)];$('#locStatus').textContent=t('fLocOk');renderFind((report.guides||{})[gCut])},no,{timeout:10000,maximumAge:600000})}catch(e){no()}});
+
+/* ---------- desktop webcam ---------- */
+const isDesk=window.matchMedia&&matchMedia('(pointer:fine)').matches&&!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)&&!(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform||''));
+let camStream=null,camInput=null;
+function camClose(){$('#camBox').hidden=true;if(camStream){camStream.getTracks().forEach(x=>x.stop());camStream=null}}
+document.addEventListener('click',async e=>{const lab=e.target.closest('label.cam');if(!lab||!isDesk)return;const inp=lab.querySelector('input');if(!inp)return;
+ if(window.claude){toast(t('camNo'),6000);return}
+ if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))return;
+ e.preventDefault();camInput=inp;$('#camShot').textContent=t('camTake');$('#camX').textContent=t('camCancel');
+ try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:960}},audio:false});$('#camV').srcObject=camStream;$('#camBox').hidden=false}
+ catch(x){camClose();toast(t('camErr'),5000)}},true);
+$('#camX').addEventListener('click',camClose);
+$('#camBox').addEventListener('click',e=>{if(e.target.id==='camBox')camClose()});
+$('#camShot').addEventListener('click',()=>{const v=$('#camV');if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;const g=c.getContext('2d');g.drawImage(v,0,0);
+ c.toBlob(b=>{camClose();if(!b||!camInput)return;try{const dt=new DataTransfer();dt.items.add(new File([b],'camera.jpg',{type:'image/jpeg'}));camInput.files=dt.files;camInput.dispatchEvent(new Event('change',{bubbles:true}))}catch(x){toast(t('camErr'))}},'image/jpeg',.92)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#camBox').hidden)camClose()});
+
+/* ---------- photo rendering (web version with /api/render) ---------- */
+let renderOn=false,renderMax=1400;const tries=[];const rBody=async p=>{const b=await shrink(p,renderMax||1024);const d=await new Promise(r=>{const im=new Image();im.onload=()=>r([im.naturalWidth,im.naturalHeight]);im.onerror=()=>r([768,1024]);im.src=URL.createObjectURL(b)});
+ const sc=Math.sqrt(786432/(d[0]*d[1]));return {image:await b64(b),w:Math.round(d[0]*sc),h:Math.round(d[1]*sc)}};
+const RB=(k,i)=>renderOn?`<button type="button" class="rbtn" data-r="${k}" data-ri="${i}">✨ ${esc(t({cut:'rCut',beard:'rBeard',color:'rColor',fit:'rFit',full:'rFull',star:'rStar'}[k]))}</button>`:'';
+const API_R=API?API.replace(/claude$/,'render'):'';
+function rvOpen(html){$('#rvBody').innerHTML=html+`<div class="go" style="justify-content:center"><button class="ghost" id="rvClose">${esc(t('close'))}</button></div>`;$('#rv').hidden=false}
+function rvClose(){$('#rv').hidden=true;rvCur=null}
+function renderJob(kind,i){const r=report,m=r.sex!=='f',x=[];let title='',photo=imgs.front||null;
+ const cut=arr(r.b&&r.b.ranking)[i]||{},bs=arr(r.c&&r.c.face_care&&r.c.face_care.styles)[i]||{},hco=arr(r.c&&r.c.hair_color&&r.c.hair_color.options)[i]||{},of=arr(r.d&&r.d.outfits)[i]||{};
+ if(kind==='cut'){title=cut.name;x.push(`haircut and hairstyle: ${cut.name}. ${cut.tech_card||''}. Keep the current hair colour${m?' and beard':''}.`)}
+ if(kind==='beard'){title=bs.name;x.push(`facial hair: ${bs.name}. ${bs.why||''}. Keep hair and clothing as they are.`)}
+ if(kind==='color'){title=hco.name;x.push(`hair colour: ${hco.name} (${hco.hex||''}), natural professional salon result. Keep the haircut as it is.`)}
+ if(kind==='fit'){title=of.occasion;photo=bodyImg||imgs.front||null;x.push(`clothing only: ${of.look}. Colours: ${arr(of.colors).join(', ')}. Keep hair and face exactly as they are.`)}
+ if(kind==='full'){const v=r.v||{};title=v.headline||'';x.push(`complete makeover: ${arr(v.look).map(l=>`${l.label}: ${l.value}`).join('; ')}.`)}
+ if(kind==='star'){const p=arr(r.picks)[i]||{};title=p.name;const nm=new RegExp(String(p.name||'x').replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');
+  x.push((`hairstyle: ${p.haircut||''}. ${m?'Facial hair':'Brows and make-up'}: ${p.face_care||''}. Clothing: ${(arr(p.outfits)[0]||{}).look||''}. Overall style: ${p.signature||''}`).replace(nm,'the reference style')+' Do NOT make the person resemble any celebrity: keep their own face.')}
+ return {kind,title,change:x.join(' ').slice(0,1400),photo}}
+let rvJob=null;
+const consentOK=()=>{try{return localStorage.getItem('visago_consent')==='1'}catch(e){return false}};
+function b64ToBlob(d,mime){const bin=atob(d),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);return new Blob([u8],{type:mime||'image/png'})}
+async function saveBlob(blob){const file=new File([blob],'visago-render.png',{type:blob.type});try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return}}catch(x){if(x&&x.name==='AbortError')return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='visago-render.png';a.click()}
+const rQueue=new Set();
+async function renderSilent(kind,i){const key=kind+':'+i;if((renders[key]&&renders[key].after)||rPending.has(key))return;const job=renderJob(kind,i);if(!job.photo){rQueue.delete(key);markPic(key);return}rPending.add(key);markPic(key);
+ try{const r=await fetch(API_R,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...await rBody(job.photo),change:job.change})});const j=await r.json().catch(()=>({}));if(!r.ok||!j.image)throw 0;
+  const blob=b64ToBlob(j.image,j.mime);renders[key]={before:URL.createObjectURL(job.photo),after:URL.createObjectURL(blob),blob,title:job.title}}catch(e){}
+ rPending.delete(key);rQueue.delete(key);markPic(key);if(rvCur===key&&!$('#rv').hidden)openDetail(key)}
+async function startAuto(){if(!renderOn||!report||!imgs.front)return;const r=report;const keys=['full:0',...arr(r.b&&r.b.ranking).slice(0,2).map((x,i)=>'cut:'+i)];
+ keys.forEach(k=>{rQueue.add(k);markPic(k)});let idx=0;const worker=async()=>{while(idx<keys.length){const [k,i]=keys[idx++].split(':');await renderSilent(k,+i)}};await Promise.all([worker(),worker()])}
+function rvAsk(job,key){rvJob=job;job.key=key||job.key;let ok=false;try{ok=localStorage.getItem('visago_consent')==='1'}catch(e){}
+ rvOpen(`<h3>${esc(job.title)}</h3>${job.photo?`<img src="${URL.createObjectURL(job.photo)}" alt="" style="max-width:160px;border-radius:12px;display:block;margin-bottom:10px">`:`<p><b>${esc(t('rNeed'))}</b></p>`}
+ <div class="pick" style="max-width:340px;margin-bottom:10px"><label class="cam">${CAM}${esc(t('shoot'))}<input type="file" accept="image/*" capture="user"></label><label>${GAL}${esc(t('pick'))}<input type="file" accept="image/*"></label></div>
+ <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px"><input type="checkbox" id="rvOk" ${ok?'checked':''} style="width:auto;margin-top:3px;accent-color:var(--red)"><span>${esc(t('rConsent'))}</span></label>
+ <div class="go"><button id="rvGo" style="background:var(--red);border-color:var(--red);color:#fff" ${job.photo?'':'disabled'}>${esc(t('rGo'))}</button></div>`)}
+$('#rv').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f||!rvJob)return;try{const b=await shrink(f,1400);rvJob.photo=b;if(!imgs.front)imgs.front=b;rvAsk(rvJob)}catch(x){toast(x.message)}});
+$('#rv').addEventListener('click',e=>{if(e.target.id==='rv'||e.target.id==='rvClose')return rvClose();if(e.target.id!=='rvGo'||!rvJob)return;if(!$('#rvOk').checked){$('#rvOk').focus();return}try{localStorage.setItem('visago_consent','1')}catch(x){}if(rvJob.key){const key=rvJob.key,[k,i]=key.split(':');renderSilent(k,+i);openDetail(key)}else rvRun(rvJob)});
+async function rvRun(job){rvOpen(`<div class="rvload"><div class="spin"></div><p>${esc(t('rMaking'))}</p></div>`);
+ try{const r=await fetch(API_R,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...await rBody(job.photo),change:job.change})});
+  const j=await r.json().catch(()=>({}));if(!r.ok||!j.image)throw new Error(j.error||'render');
+  const bin=atob(j.image),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+  const after=new Blob([u8],{type:j.mime||'image/png'});const item={title:job.title,before:URL.createObjectURL(job.photo),after:URL.createObjectURL(after),blob:after};tries.unshift(item);renderTries();rvShow(item)}
+ catch(x){rvOpen(`<h3>${esc(job.title)}</h3><p>${esc(t('rErr'))}</p><div class="go"><button id="rvRetry" style="background:var(--red);border-color:var(--red);color:#fff">${esc(t('retry'))}</button></div>`);$('#rvRetry').onclick=()=>rvRun(job)}}
+function rvShow(it){rvOpen(`<h3>${esc(it.title)}</h3><div class="ba" id="ba"><img src="${it.before}" alt="${esc(t('rBefore'))}"><img class="aft" src="${it.after}" alt="${esc(t('rAfter'))}"><div class="bar"></div><span class="lb l1">${esc(t('rBefore'))}</span><span class="lb l2">${esc(t('rAfter'))}</span><input type="range" min="0" max="100" value="50" aria-label="${esc(t('rBefore'))} / ${esc(t('rAfter'))}"></div>
+ <p class="note">${esc(t('rNote'))}</p><div class="soc" style="justify-content:center"><button class="sv" id="rvSave">${esc(t('shSave'))}</button></div>`);
+ $('#ba input').addEventListener('input',e=>$('#ba').style.setProperty('--x',e.target.value+'%'));
+ $('#rvSave').onclick=async()=>{const file=new File([it.blob],'visago-render.png',{type:it.blob.type});try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return}}catch(x){if(x&&x.name==='AbortError')return}
+  const a=document.createElement('a');a.href=it.after;a.download='visago-render.png';a.click()}}
+function renderTries(){$('#triesRail').innerHTML=tries.map((x,i)=>`<div class="card" data-tr="${i}"><img src="${x.after}" alt=""><h5>${esc(x.title)}</h5></div>`).join('');$('#tries').hidden=!tries.length||curView!=='report'}
+$('#triesRail').addEventListener('click',e=>{const c=e.target.closest('[data-tr]');if(c)rvShow(tries[+c.dataset.tr])});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b||!renderOn||!report)return;rvAsk(renderJob(b.dataset.r,+b.dataset.ri))});
+(async()=>{if(window.claude||!API_R||!location.protocol.startsWith('http'))return;try{const r=await fetch(API_R);if(r.ok){const jj=await r.json().catch(()=>({}));renderMax=+jj.maxInput||1400;renderOn=true;$('#autoRWrap').hidden=false;if(report&&$('#setup').hidden&&$('#progress').hidden)show()}}catch(e){}})();
+
+$('#resetBtn').addEventListener('click',()=>{['report','star','shop','guide','insta','share','tries','chat','tabs'].forEach(i=>$('#'+i).hidden=true);$('#setup').hidden=false;$('#resetBtn').hidden=true;scrollTo(0,0)});
+
+try{const s=JSON.parse(localStorage.getItem('specchio_v2')||'null');if(s&&s.b&&s.v){report=s;chatHist=[]}}catch(e){}
+applyLang();if(report)show();
+(async()=>{if(window.claude){cloudInit();try{const s=await window.claude.use('sample');if(s){const lim=await s.limits().catch(()=>({images:true}));if(lim&&lim.images)sample=s}}catch(e){}}
+ else if(API&&location.protocol.startsWith('http')){try{const r=await fetch(API);if(r.ok){sample=apiSample();const j=await r.json().catch(()=>({}));if(j.provider==='gemini'){const p=document.querySelector('[data-t=priv]');if(p){p.dataset.t='privGem';p.textContent=t('privGem')}}}}catch(e){}}
+ if(!sample){window._noAI=true;$(window.claude?'#getClaude':'#apiOff').hidden=false}canRun();if(report&&$('#setup').hidden)view(curView)})();
+}
+</script>
+</body>
+</html>
